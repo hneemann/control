@@ -55,5 +55,6 @@
   "login_register": "Registrieren",
   "login_username": "Benutzername",
   "login_password": "Passwort",
-  "login_repeat": "Passwort wiederholen"
+  "login_repeat": "Passwort wiederholen",
+  "logout": "Abmelden"
 }

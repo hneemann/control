@@ -95,7 +95,7 @@ func main() {
 	if *oidc {
 		dm = myOidc.NewOidcDataManager[data.UserData](dm)
 	}
-	sc := session.NewSessionCache[data.UserData](dm, 4*time.Hour, time.Hour).
+	sc := session.NewSessionCache[data.UserData](dm, 4*24*time.Hour, time.Hour).
 		SetUserLifeTime(*lifeTime)
 	if *debug && !*oidc {
 		err := sc.CreateDebugSession("admin", "admin", "debugTokenForAdmin")
@@ -149,6 +149,7 @@ func main() {
 	mux.HandleFunc("/example/", sc.CheckSessionRestFunc(server.CreateExamples(examples)))
 	mux.HandleFunc("/files/", sc.CheckSessionRestFunc(server.CreateFiles(*debug)))
 	mux.HandleFunc("/qr/", sc.CheckSessionRestFunc(qrGenerator.CreateHandler(server.QrTemplate)))
+	mux.HandleFunc("/logout/", sc.LogoutHandler())
 
 	serv := &http.Server{Addr: ":" + strconv.Itoa(*port), Handler: mux}
 
