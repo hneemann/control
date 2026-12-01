@@ -141,7 +141,7 @@ func main() {
 
 	examples := server.ReadExamples()
 	mux.HandleFunc("/", sc.CheckSessionFunc(server.CreateMain(examples, *onServer, i18nFunc, *impressum, qrGenerator, !*oidc)))
-	mux.HandleFunc("/help.html", server.CreateHelp())
+	mux.HandleFunc("/documentation.html", server.CreateDocumentation())
 	mux.Handle("/assets/", Cache(http.FileServer(http.FS(server.Assets)), 180, !*debug))
 	if *onServer {
 		mux.HandleFunc("/execute/", sc.CheckSessionRestFunc(server.Execute))

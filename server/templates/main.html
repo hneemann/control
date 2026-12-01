@@ -44,7 +44,8 @@
         <button class="toolbar" id="run" onclick="runSource();" title='{{$.MsgID "execute" }}'><img class="icon" src="/assets/refresh.svg" alt='{{$.MsgID "execute" }}'></button>
         <button class="toolbar hideOnMobile" id="runInWindow" onclick="runSourceInWindow();" title='{{$.MsgID "executeW" }}' style="margin-left:1em;"><img class="icon" src="/assets/refreshWindow.svg" alt='{{$.MsgID "executeW" }}'></button>
         <button class="toolbar hideOnMobile" id="newWin" onclick="newWindow();" title='{{$.MsgID "newWindow" }}'><img class="icon" src="/assets/window-new.svg" alt='{{$.MsgID "newWindow" }}'></button>
-        <button class="toolbar" id="example" style="margin-left:auto" onclick="showPopUpById('examples');" title='{{$.MsgID "examples" }}'><img class="icon" src="/assets/help.svg" alt='{{$.MsgID "examples" }}'></button>
+        <button class="toolbar" id="example" style="margin-left:auto" onclick="showPopUpById('examples');" title='{{$.MsgID "examples" }}'><img class="icon" src="/assets/examples.svg" alt='{{$.MsgID "examples" }}'></button>
+        <button class="toolbar" id="infos" onclick="showPopUpById('info');" title='{{$.MsgID "info" }}'><img class="icon" src="/assets/help.svg" alt='{{$.MsgID "info" }}'></button>
     </div>
     <div style="display:flex;">
       <textarea class="source" rows="2" autocorrect="off" id="source" placeholder='{{$.MsgID "placeholder" }}' onkeyup="updateRow()" onclick="updateRow()">{{.Code}}</textarea>
@@ -60,11 +61,14 @@
     {{range .Examples}}
     <a onclick="loadExample('{{.Name}}','{{$.MsgID .I18N}}')" >{{$.MsgID .I18N}}</a>
     {{end}}
-    <a style="border-top: 2px solid white;" onclick="hidePopUp()" href="help.html" target="_blank">{{$.MsgID "help"}}</a>
+</nav>
+
+<nav class="menu-content" id="info">
+    <a onclick="hidePopUp()" href="documentation.html" target="_blank">{{$.MsgID "documentation"}}</a>
     <a onclick="sourceLink()" title='{{$.MsgID "copyLink" }}'>{{$.MsgID "sourceLink"}}</a>
     <a onclick="qrLink()" title='{{$.MsgID "qrLinkTitle" }}'>{{$.MsgID "qrLink"}}</a>
     {{if $.German}}<a onclick="hidePopUp()" href="/assets/Kurzanleitung.pdf" target="_blank">Kurzanleitung</a>{{end}}
-    <a onclick="showPopUpById('info')">{{$.MsgID "info"}}</a>
+    <a onclick="showPopUpById('infoDialog')">{{$.MsgID "info"}}</a>
     {{if $.ShowLogout}}<a onclick="hidePopUp()" href="/logout/">{{$.MsgID "logout"}}</a>{{end}}
 </nav>
 
@@ -157,7 +161,7 @@
     </div>
 </div>
 
-<div class="fileDialog" id="info">
+<div class="fileDialog" id="infoDialog">
     <div class="head">{{$.MsgID "info" }}</div>
     <div>
         <pre>{{.InfoText}}</pre>

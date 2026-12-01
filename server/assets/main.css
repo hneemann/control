@@ -228,8 +228,8 @@ div.fileEntry:hover {
 img.icon {
     position: relative;
     top: 0.1em;
-    width: 1.7em;
-    height: 1.7em;
+    width: min(8vw,1.7em);
+    height: min(8vw,1.7em);
 }
 
 input.gui-slider {
