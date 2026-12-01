@@ -43,7 +43,7 @@ func main() {
 		panic(err)
 	}
 
-	err = runTemplate(*folder, "server/templates/help.html", polynomial.ParserFunctionGenerator.GetDocumentation())
+	err = runTemplate(*folder, "server/templates/docu.html", polynomial.ParserFunctionGenerator.GetDocumentation())
 	if err != nil {
 		panic(err)
 	}
