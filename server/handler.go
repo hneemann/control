@@ -76,7 +76,7 @@ func GetBuildInfo() string {
 	return info
 }
 
-func CreateMain(examples []Example, runOnServer bool, translatorFactory TranslatorFactory, impressum string, qrGenerator *qr.Generator) http.HandlerFunc {
+func CreateMain(examples []Example, runOnServer bool, translatorFactory TranslatorFactory, impressum string, qrGenerator *qr.Generator, showLogout bool) http.HandlerFunc {
 	info := GetBuildInfo()
 	return func(writer http.ResponseWriter, request *http.Request) {
 		var result template.HTML
@@ -123,12 +123,13 @@ func CreateMain(examples []Example, runOnServer bool, translatorFactory Translat
 
 		data := struct {
 			Translator
-			Examples  []Example
-			InBrowser bool
-			InfoText  string
-			Result    template.HTML
-			Code      string
-			Impressum string
+			Examples   []Example
+			InBrowser  bool
+			InfoText   string
+			Result     template.HTML
+			Code       string
+			Impressum  string
+			ShowLogout bool
 		}{
 			Examples:   examples,
 			InBrowser:  !runOnServer,
@@ -136,6 +137,7 @@ func CreateMain(examples []Example, runOnServer bool, translatorFactory Translat
 			Result:     result,
 			Code:       code,
 			Impressum:  impressum,
+			ShowLogout: showLogout,
 			Translator: translatorFactory(request),
 		}
 

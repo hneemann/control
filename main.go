@@ -95,7 +95,7 @@ func main() {
 	if *oidc {
 		dm = myOidc.NewOidcDataManager[data.UserData](dm)
 	}
-	sc := session.NewSessionCache[data.UserData](dm, 4*24*time.Hour, time.Hour).
+	sc := session.NewSessionCache[data.UserData](dm, 4*time.Hour, time.Hour).
 		SetUserLifeTime(*lifeTime)
 	if *debug && !*oidc {
 		err := sc.CreateDebugSession("admin", "admin", "debugTokenForAdmin")
@@ -140,7 +140,7 @@ func main() {
 	qrGenerator := qr.New(*maxQrCodes, time.Duration(*qrCodesLifeTime)*time.Minute, *qrHost)
 
 	examples := server.ReadExamples()
-	mux.HandleFunc("/", sc.CheckSessionFunc(server.CreateMain(examples, *onServer, i18nFunc, *impressum, qrGenerator)))
+	mux.HandleFunc("/", sc.CheckSessionFunc(server.CreateMain(examples, *onServer, i18nFunc, *impressum, qrGenerator, !*oidc)))
 	mux.HandleFunc("/help.html", server.CreateHelp())
 	mux.Handle("/assets/", Cache(http.FileServer(http.FS(server.Assets)), 180, !*debug))
 	if *onServer {
@@ -149,7 +149,9 @@ func main() {
 	mux.HandleFunc("/example/", sc.CheckSessionRestFunc(server.CreateExamples(examples)))
 	mux.HandleFunc("/files/", sc.CheckSessionRestFunc(server.CreateFiles(*debug)))
 	mux.HandleFunc("/qr/", sc.CheckSessionRestFunc(qrGenerator.CreateHandler(server.QrTemplate)))
-	mux.HandleFunc("/logout/", sc.LogoutHandler())
+	if !*oidc {
+		mux.HandleFunc("/logout/", sc.LogoutHandler())
+	}
 
 	serv := &http.Server{Addr: ":" + strconv.Itoa(*port), Handler: mux}
 
