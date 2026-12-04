@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"github.com/hneemann/control/polynomial"
 	"github.com/hneemann/control/server"
 	"github.com/hneemann/control/server/data"
@@ -42,7 +43,7 @@ func (p persist) Init(_ fileSys.FileSystem, _ *data.UserData) error {
 func (p persist) Load(f fileSys.FileSystem) (*data.UserData, error) {
 	r, err := f.Reader("data.json")
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to create a reader for data.json: %w", err)
 	}
 	defer fileSys.CloseLog(r)
 	return data.Load(r)
@@ -51,7 +52,7 @@ func (p persist) Load(f fileSys.FileSystem) (*data.UserData, error) {
 func (p persist) Save(f fileSys.FileSystem, data *data.UserData) error {
 	w, err := f.Writer("data.json")
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to create a writer for data.json: %w", err)
 	}
 	defer fileSys.CloseLog(w)
 	return data.Save(w)

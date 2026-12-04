@@ -2,6 +2,7 @@ package data
 
 import (
 	"encoding/json"
+	"fmt"
 	"github.com/hneemann/parser2/funcGen"
 	"github.com/hneemann/parser2/value"
 	"io"
@@ -41,7 +42,11 @@ type UserData struct {
 }
 
 func (d *UserData) Save(w io.Writer) error {
-	return json.NewEncoder(w).Encode(d)
+	err := json.NewEncoder(w).Encode(d)
+	if err != nil {
+		return fmt.Errorf("failed to encode data.json: %w", err)
+	}
+	return nil
 }
 
 func (d *UserData) Add(name string, src string) {
@@ -93,7 +98,7 @@ func Load(r io.Reader) (*UserData, error) {
 	var data UserData
 	err := json.NewDecoder(r).Decode(&data)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to decode data.json: %w", err)
 	}
 	return &data, nil
 }
