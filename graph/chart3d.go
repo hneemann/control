@@ -1069,7 +1069,7 @@ func (s ListBasedLine3d) DrawTo(_ *Chart3d, cube Cube) error {
 		}
 	}
 	if sls.IsShape() {
-		shape := sls.ShapeFactory(0)
+		shape := sls.ShapeFactory(cube.Context().TextSize)
 		for v, err := range s.Vectors {
 			if err != nil {
 				return err
