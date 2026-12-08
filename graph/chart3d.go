@@ -580,7 +580,12 @@ func (p *Chart3d) DrawTo(canvas Canvas) (err error) {
 		leg := c.Legend()
 		if leg.Name != "" {
 			canvas.DrawText(Point{X: textSize * 2, Y: yPos}, leg.Name, Left|VCenter, textColor, textSize)
-			nErr.Try(canvas.DrawPath(PointsFromSlice(Point{X: 0, Y: yPos}, Point{X: textSize * 2, Y: yPos}), leg.ShapeLineStyle.LineStyle))
+			if leg.ShapeLineStyle.IsLine() {
+				nErr.Try(canvas.DrawPath(PointsFromSlice(Point{X: 0, Y: yPos}, Point{X: textSize * 2, Y: yPos}), leg.ShapeLineStyle.LineStyle))
+			}
+			if leg.ShapeLineStyle.IsShape() {
+				nErr.Try(canvas.DrawShape(Point{X: textSize, Y: yPos}, leg.ShapeFactory(textSize), leg.ShapeLineStyle.ShapeStyle))
+			}
 			yPos -= textSize * 1.5
 		}
 
@@ -671,10 +676,7 @@ func (g *Graph3d) DrawTo(_ *Chart3d, cube Cube) error {
 	if vSteps <= 0 {
 		vSteps = uSteps
 	}
-	style := g.Style
-	if style == nil {
-		style = Black
-	}
+	style := g.getStyle()
 
 	x, y, _ := cube.Bounds()
 
@@ -716,8 +718,16 @@ func (g *Graph3d) DrawTo(_ *Chart3d, cube Cube) error {
 	return nil
 }
 
+func (g *Graph3d) getStyle() *Style {
+	style := g.Style
+	if style == nil {
+		style = Black
+	}
+	return style
+}
+
 func (g *Graph3d) Legend() Legend {
-	return Legend{Name: g.Title, ShapeLineStyle: ShapeLineStyle{LineStyle: g.Style}}
+	return Legend{Name: g.Title, ShapeLineStyle: ShapeLineStyle{LineStyle: g.getStyle()}}
 }
 
 type Solid3d struct {
@@ -788,16 +798,7 @@ func (g *Solid3d) DrawTo(_ *Chart3d, cube Cube) (err error) {
 		}
 	}
 
-	style1 := g.Style1
-	style2 := g.Style2
-	if style1 == nil {
-		style1 = Black.SetStrokeWidth(0.5).SetFill(White)
-		style2 = Black.Softer(75)
-	} else {
-		if !style1.Fill {
-			style1 = style1.SetFill(White)
-		}
-	}
+	style1, style2 := g.getStyles()
 
 	x, y, _ := cube.Bounds()
 
@@ -849,8 +850,23 @@ func (g *Solid3d) DrawTo(_ *Chart3d, cube Cube) (err error) {
 	return nil
 }
 
+func (g *Solid3d) getStyles() (*Style, *Style) {
+	style1 := g.Style1
+	style2 := g.Style2
+	if style1 == nil {
+		style1 = Black.SetStrokeWidth(0.5).SetFill(White)
+		style2 = Black.Softer(75)
+	} else {
+		if !style1.Fill {
+			style1 = style1.SetFill(White)
+		}
+	}
+	return style1, style2
+}
+
 func (g *Solid3d) Legend() Legend {
-	return Legend{Name: g.Title, ShapeLineStyle: ShapeLineStyle{LineStyle: g.Style1}}
+	s1, _ := g.getStyles()
+	return Legend{Name: g.Title, ShapeLineStyle: ShapeLineStyle{LineStyle: s1}}
 }
 
 type Line3d struct {
@@ -891,10 +907,7 @@ func (g *Line3d) DrawTo(_ *Chart3d, cube Cube) error {
 	if steps <= 0 {
 		steps = 200
 	}
-	style := g.Style
-	if style == nil {
-		style = Black
-	}
+	style := g.getStype()
 
 	uB := g.U
 	if !uB.isSet {
@@ -916,8 +929,16 @@ func (g *Line3d) DrawTo(_ *Chart3d, cube Cube) error {
 	return nil
 }
 
+func (g *Line3d) getStype() *Style {
+	style := g.Style
+	if style == nil {
+		style = Black
+	}
+	return style
+}
+
 func (g *Line3d) Legend() Legend {
-	return Legend{Name: g.Title, ShapeLineStyle: ShapeLineStyle{LineStyle: g.Style}}
+	return Legend{Name: g.Title, ShapeLineStyle: ShapeLineStyle{LineStyle: g.getStype()}}
 }
 
 type Text3d struct {
@@ -1026,6 +1047,11 @@ type ListBasedLine3d struct {
 	ShapeLineStyle ShapeLineStyle
 	Title          string
 	closed         bool
+}
+
+func (s ListBasedLine3d) SetTitle(title string) Chart3dContent {
+	s.Title = title
+	return s
 }
 
 func (s ListBasedLine3d) RequiresHiddenLineRemoval() bool {
