@@ -183,6 +183,7 @@ type Chart struct {
 	StackBothYAxes bool
 	Background     *Style
 	BoundsModifier BoundsModifier
+	LegendInLine   float64
 	HideLegend     bool
 	LegendPos      RelativePos
 	LegendPosY2    RelativePos
@@ -604,7 +605,11 @@ func (p *Chart) drawToInternal(canvas Canvas) (error, *ChartContentEnvironment) 
 		if rp, ok := p.LegendPos.GetNoDef(transY, innerRect); ok {
 			lp = rp
 		} else {
-			lp = Point{innerRect.Min.X + textSize*3, innerRect.Min.Y + textSize*(float64(len(legends))*1.5-0.5)}
+			if p.LegendInLine == 0 {
+				lp = Point{innerRect.Min.X + textSize*3, innerRect.Min.Y + textSize*(float64(len(legends))*1.5-0.5)}
+			} else {
+				lp = Point{innerRect.Min.X + textSize*3, innerRect.Min.Y + textSize*0.75}
+			}
 		}
 		for _, leg := range slices.Backward(legends) {
 			lp = p.drawLegend(canvas, lp, leg, textStyle, textSize)
@@ -638,7 +643,11 @@ func (p *Chart) drawLegend(canvas Canvas, lp Point, leg Legend, textStyle *Style
 			nErr.Try(canvas.DrawShape(lp.Add(Point{-1*textSize - small, 0}), shape, sls.ShapeStyle))
 		}
 	}
-	return lp.Add(Point{0, -textSize * 1.5})
+	if p.LegendInLine == 0 {
+		return lp.Add(Point{0, -textSize * 1.5})
+	} else {
+		return lp.Add(Point{textSize * p.LegendInLine, 0})
+	}
 }
 
 func (p *Chart) calcBounds() (Bounds, Bounds, Bounds, error) {

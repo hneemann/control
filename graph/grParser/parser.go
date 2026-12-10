@@ -877,6 +877,14 @@ func createChartMethods() value.MethodMap {
 			chart.Value.HideLegend = true
 			return chart, nil
 		}).SetMethodDescription("Hides the legend."),
+		"legendInLine": value.MethodAtType(1, func(chart ChartValue, stack funcGen.Stack[value.Value]) (value.Value, error) {
+			if c, ok := stack.GetOptional(1, value.Float(0)).ToFloat(); ok {
+				chart = chart.Copy()
+				chart.Value.LegendInLine = c + 5
+				return chart, nil
+			}
+			return nil, fmt.Errorf("legendInLine requires a float value")
+		}).SetMethodDescription("spaceBetween", "The legend is drawn in a single line. The given value is the space between entries given in characters.").VarArgsMethod(0, 1),
 		"textSize": value.MethodAtType(1, func(chart ChartValue, stack funcGen.Stack[value.Value]) (value.Value, error) {
 			if si, ok := stack.Get(1).ToFloat(); ok {
 				chart.context.TextSize = si
