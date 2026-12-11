@@ -100,6 +100,20 @@ func Mul() BlockFactory {
 	}
 }
 
+func Div() BlockFactory {
+	return BlockFactory{
+		creator: func(args []*float64) (BlockNextFunc, error) {
+			a := args[0]
+			b := args[1]
+			return func(_, _ float64) (float64, error) {
+				return *a / *b, nil
+			}, nil
+		},
+		inputs: 2,
+		name:   "Div",
+	}
+}
+
 func Add() BlockFactory {
 	return BlockFactory{
 		creator: func(args []*float64) (BlockNextFunc, error) {
@@ -427,6 +441,8 @@ func valueToBlock(blockValue value.Value, in []string) (BlockFactory, error) {
 			return Sub(), nil
 		case "*":
 			return Mul(), nil
+		case "/":
+			return Div(), nil
 		case "dif":
 			return Differentiate(), nil
 		case "int":
@@ -447,6 +463,10 @@ func valueToBlock(blockValue value.Value, in []string) (BlockFactory, error) {
 		} else {
 			return Closure(c), nil
 		}
+	}
+
+	if nls, ok := blockValue.(NonLinDescription); ok {
+		return nls.ToBlockFactory()
 	}
 
 	return BlockFactory{}, fmt.Errorf("invalid block type %v", blockValue)
@@ -472,6 +492,7 @@ func isIdent(s string) bool {
 
 type NonLinDescription struct {
 	blocks []SystemBlock
+	name   string
 }
 
 func (s NonLinDescription) ToList() (*value.List, bool) {
@@ -487,7 +508,26 @@ func (s NonLinDescription) ToFloat() (float64, bool) {
 }
 
 func (s NonLinDescription) ToString(_ funcGen.Stack[value.Value]) (string, error) {
-	return "non linear system", nil
+	if s.name == "" {
+		return "non linear system", nil
+	}
+	str := "non linear system " + s.name
+	first := true
+	for _, block := range s.blocks {
+		if len(block.inputs) == 0 {
+			if first {
+				str += "("
+				first = false
+			} else {
+				str += ", "
+			}
+			str += block.output
+		}
+	}
+	if !first {
+		str += ")"
+	}
+	return str, nil
 }
 
 func (s NonLinDescription) GetType() value.Type {
@@ -497,7 +537,75 @@ func (s NonLinDescription) GetType() value.Type {
 func (s *NonLinDescription) add(sb SystemBlock) NonLinDescription {
 	blocks := append(s.blocks, sb)
 	s.blocks = s.blocks[0:len(s.blocks):len(s.blocks)]
-	return NonLinDescription{blocks: blocks}
+	return NonLinDescription{name: s.name, blocks: blocks}
+}
+
+func (s NonLinDescription) ToBlockFactory() (BlockFactory, error) {
+	if s.name == "" {
+		return BlockFactory{}, fmt.Errorf("non linear system must have a named output signal")
+	}
+	var systemIn []string
+	outputNum := -1
+	for i, block := range s.blocks {
+		if len(block.inputs) == 0 {
+			systemIn = append(systemIn, block.output)
+		}
+		if s.name == block.output {
+			outputNum = i
+		}
+	}
+	if outputNum == -1 {
+		return BlockFactory{}, fmt.Errorf("non linear system must have a block with output signal named '%s'", s.name)
+	}
+
+	return BlockFactory{
+		creator: func(args []*float64) (BlockNextFunc, error) {
+			var blocks []SystemBlock
+			i := 0
+			for _, b := range s.blocks {
+				if len(b.inputs) == 0 {
+					inNum := i
+					blocks = append(blocks, SystemBlock{
+						factory: BlockFactory{
+							creator: func([]*float64) (BlockNextFunc, error) {
+								return func(_, _ float64) (float64, error) {
+									return *args[inNum], nil
+								}, nil
+							},
+							inputs: 0,
+							name:   fmt.Sprintf("input %d->%s", i, b.output),
+						},
+						inputs: []string{},
+						output: b.output,
+					})
+					i++
+				} else {
+					blocks = append(blocks, b)
+				}
+			}
+			nls := NonLinearSystem{
+				blocks: blocks,
+			}
+			err := nls.Initialize()
+			if err != nil {
+				return nil, fmt.Errorf("error initializing nested non linear system: %w", err)
+			}
+			nextValues := make([]float64, len(nls.values))
+			return func(t, dt float64) (float64, error) {
+				for i, next := range nls.next {
+					var err error
+					nextValues[i], err = next(t, dt)
+					if err != nil {
+						return 0, fmt.Errorf("error in block creating %s: %w", nls.blocks[i].output, err)
+					}
+				}
+				copy(nls.values, nextValues)
+				return nls.values[outputNum], nil
+			}, nil
+		},
+		inputs: len(systemIn),
+		name:   fmt.Sprintf("%s%v", s.name, systemIn),
+	}, nil
 }
 
 func nonLinMethods() value.MethodMap {
@@ -508,7 +616,7 @@ func nonLinMethods() value.MethodMap {
 			if err != nil {
 				return nil, fmt.Errorf("only a function or a constant can be used as an input block: %w", err)
 			}
-			if out, err := st.Get(2).ToString(st); err == nil {
+			if out, err := checkIdent(st.Get(2).ToString(st)); err == nil {
 				return s.add(SystemBlock{
 					factory: bf,
 					inputs:  []string{},
@@ -529,7 +637,7 @@ func nonLinMethods() value.MethodMap {
 			if err != nil {
 				return nil, err
 			}
-			if out, err := st.Get(3).ToString(st); err == nil {
+			if out, err := checkIdent(st.Get(3).ToString(st)); err == nil {
 				return s.add(SystemBlock{
 					factory: bf,
 					inputs:  inList,
@@ -539,7 +647,7 @@ func nonLinMethods() value.MethodMap {
 				return nil, fmt.Errorf("invalid output name %v", st.Get(3))
 			}
 		}).SetMethodDescription("in", "type", "out", "Adds a block to the system. The type can be a string representing a basic "+
-			"operation (\"+\", \"-\", \"*\", \"dif\", \"int\"), a float value for a constant gain, a Linear System, or a function (function of input signals). "+
+			"operation (\"+\", \"-\", \"*\", \"/\", \"dif\", \"int\"), a float value for a constant gain, a Linear System, or a function (function of input signals). "+
 			"If a function is used, and no input signals are specified, the function is assumed to be a function of time. Otherwise, "+
 			"the number of input signals must match the number of arguments of the function."),
 		"delay": value.MethodAtType(3, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
@@ -548,7 +656,7 @@ func nonLinMethods() value.MethodMap {
 				return nil, err
 			}
 			if delay, ok := st.Get(2).ToFloat(); ok {
-				if out, err := st.Get(3).ToString(st); err == nil {
+				if out, err := checkIdent(st.Get(3).ToString(st)); err == nil {
 					return s.add(SystemBlock{
 						factory: Delay(delay),
 						inputs:  inList,
@@ -568,7 +676,7 @@ func nonLinMethods() value.MethodMap {
 			}
 			if uMin, ok := st.Get(2).ToFloat(); ok {
 				if uMax, ok := st.Get(3).ToFloat(); ok {
-					if out, err := st.Get(4).ToString(st); err == nil {
+					if out, err := checkIdent(st.Get(4).ToString(st)); err == nil {
 						return s.add(SystemBlock{
 							factory: Limit(uMin, uMax),
 							inputs:  inList,
@@ -596,7 +704,7 @@ func nonLinMethods() value.MethodMap {
 						if err != nil {
 							return nil, fmt.Errorf("invalid PID parameters: %v", err)
 						}
-						if out, err := st.Get(5).ToString(st); err == nil {
+						if out, err := checkIdent(st.Get(5).ToString(st)); err == nil {
 							return s.add(SystemBlock{
 								factory: pid,
 								inputs:  inList,
@@ -659,6 +767,16 @@ func nonLinMethods() value.MethodMap {
 			"The return value is a map of output signals, where each signal is a list of points. "+
 			"The Euler method is used to solve the differential equations. This method is sufficient for most simple cases, but it is not well suited for more complex systems.").VarArgsMethod(1, 3),
 	}
+}
+
+func checkIdent(name string, err error) (string, error) {
+	if err != nil {
+		return name, err
+	}
+	if !isIdent(name) {
+		return name, fmt.Errorf("invalid signal name %s", name)
+	}
+	return name, nil
 }
 
 func getInputList(st funcGen.Stack[value.Value], v value.Value) ([]string, error) {
