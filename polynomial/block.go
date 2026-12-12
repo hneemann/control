@@ -443,9 +443,9 @@ func valueToBlock(blockValue value.Value, in []string) (BlockFactory, error) {
 			return Mul(), nil
 		case "/":
 			return Div(), nil
-		case "dif":
+		case "dif", "differentiate":
 			return Differentiate(), nil
-		case "int":
+		case "int", "integrate":
 			return Integrate(), nil
 		}
 	}
@@ -611,22 +611,31 @@ func (s NonLinDescription) ToBlockFactory() (BlockFactory, error) {
 func nonLinMethods() value.MethodMap {
 	return value.MethodMap{
 		"in": value.MethodAtType(2, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
-			val := st.Get(1)
-			bf, err := valueToBlock(val, []string{})
-			if err != nil {
-				return nil, fmt.Errorf("only a function or a constant can be used as an input block: %w", err)
+			oNameIndex := 2
+			var bf BlockFactory
+			if st.Size() == 2 {
+				bf = Const(1)
+				oNameIndex = 1
+			} else {
+				val := st.Get(1)
+				var err error
+				bf, err = valueToBlock(val, []string{})
+				if err != nil {
+					return nil, fmt.Errorf("only a function or a constant can be used in an input block: %w", err)
+				}
 			}
-			if out, err := checkIdent(st.Get(2).ToString(st)); err == nil {
+			if out, err := checkIdent(st.Get(oNameIndex).ToString(st)); err == nil {
 				return s.add(SystemBlock{
 					factory: bf,
 					inputs:  []string{},
 					output:  out,
 				}), nil
 			} else {
-				return nil, fmt.Errorf("invalid output name %v", st.Get(2))
+				return nil, fmt.Errorf("invalid output name %v", st.Get(oNameIndex))
 			}
-		}).SetMethodDescription("input", "out", "Adds a constant or a function of time as an input to the system. "+
-			"Most often used as a constant input signal 1 if a step response is desired."),
+		}).SetMethodDescription("signal", "name", "Adds a constant or a function of time as an input to the system. "+
+			"The argument 'name' gives the name of the output and the argument 'signal' specifies the input signal. "+
+			"It can be a constant or a function of time. If the signal is omitted, the constant 1 is used.").VarArgsMethod(1, 2),
 		"block": value.MethodAtType(3, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
 			inList, err := getInputList(st, st.Get(1))
 			if err != nil {
@@ -647,7 +656,7 @@ func nonLinMethods() value.MethodMap {
 				return nil, fmt.Errorf("invalid output name %v", st.Get(3))
 			}
 		}).SetMethodDescription("in", "type", "out", "Adds a block to the system. The type can be a string representing a basic "+
-			"operation (\"+\", \"-\", \"*\", \"/\", \"dif\", \"int\"), a float value for a constant gain, a Linear System, or a function (function of input signals). "+
+			"operation (\"+\", \"-\", \"*\", \"/\", \"differentiate\", \"integrate\"), a float value for a constant gain, a Linear System, or a function (function of input signals). "+
 			"If a function is used, and no input signals are specified, the function is assumed to be a function of time. Otherwise, "+
 			"the number of input signals must match the number of arguments of the function."),
 		"delay": value.MethodAtType(3, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
