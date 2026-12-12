@@ -583,9 +583,7 @@ func (s NonLinDescription) ToBlockFactory() (BlockFactory, error) {
 					blocks = append(blocks, b)
 				}
 			}
-			nls := NonLinearSystem{
-				blocks: blocks,
-			}
+			nls := NonLinearSystem{blocks: blocks}
 			err := nls.Initialize()
 			if err != nil {
 				return nil, fmt.Errorf("error initializing nested non linear system: %w", err)
@@ -624,18 +622,31 @@ func nonLinMethods() value.MethodMap {
 					return nil, fmt.Errorf("only a function or a constant can be used in an input block: %w", err)
 				}
 			}
-			if out, err := checkIdent(st.Get(oNameIndex).ToString(st)); err == nil {
+			if out, err := checkIdent(st.Get(oNameIndex)); err == nil {
 				return s.add(SystemBlock{
 					factory: bf,
 					inputs:  []string{},
 					output:  out,
 				}), nil
 			} else {
-				return nil, fmt.Errorf("invalid output name %v", st.Get(oNameIndex))
+				return nil, err
 			}
 		}).SetMethodDescription("signal", "name", "Adds a constant or a function of time as an input to the system. "+
 			"The argument 'name' gives the name of the output and the argument 'signal' specifies the input signal. "+
 			"It can be a constant or a function of time. If the signal is omitted, the constant 1 is used.").VarArgsMethod(1, 2),
+		"out": value.MethodAtType(1, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
+			if s.name != "" {
+				return nil, fmt.Errorf("output signal is already set to %s", s.name)
+			}
+			if out, err := checkIdent(st.Get(1)); err == nil {
+				return NonLinDescription{
+					blocks: s.blocks,
+					name:   out,
+				}, nil
+			} else {
+				return nil, err
+			}
+		}).SetMethodDescription("name", "Sets the output signal of the system. Is necessary only if the system is used as part of an other system."),
 		"block": value.MethodAtType(3, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
 			inList, err := getInputList(st, st.Get(1))
 			if err != nil {
@@ -646,14 +657,14 @@ func nonLinMethods() value.MethodMap {
 			if err != nil {
 				return nil, err
 			}
-			if out, err := checkIdent(st.Get(3).ToString(st)); err == nil {
+			if out, err := checkIdent(st.Get(3)); err == nil {
 				return s.add(SystemBlock{
 					factory: bf,
 					inputs:  inList,
 					output:  out,
 				}), nil
 			} else {
-				return nil, fmt.Errorf("invalid output name %v", st.Get(3))
+				return nil, err
 			}
 		}).SetMethodDescription("in", "type", "out", "Adds a block to the system. The type can be a string representing a basic "+
 			"operation (\"+\", \"-\", \"*\", \"/\", \"differentiate\", \"integrate\"), a float value for a constant gain, a Linear System, or a function (function of input signals). "+
@@ -665,14 +676,14 @@ func nonLinMethods() value.MethodMap {
 				return nil, err
 			}
 			if delay, ok := st.Get(2).ToFloat(); ok {
-				if out, err := checkIdent(st.Get(3).ToString(st)); err == nil {
+				if out, err := checkIdent(st.Get(3)); err == nil {
 					return s.add(SystemBlock{
 						factory: Delay(delay),
 						inputs:  inList,
 						output:  out,
 					}), nil
 				} else {
-					return nil, fmt.Errorf("invalid output name %v", st.Get(3))
+					return nil, err
 				}
 			} else {
 				return nil, fmt.Errorf("invalid delay value %v", st.Get(2))
@@ -685,14 +696,14 @@ func nonLinMethods() value.MethodMap {
 			}
 			if uMin, ok := st.Get(2).ToFloat(); ok {
 				if uMax, ok := st.Get(3).ToFloat(); ok {
-					if out, err := checkIdent(st.Get(4).ToString(st)); err == nil {
+					if out, err := checkIdent(st.Get(4)); err == nil {
 						return s.add(SystemBlock{
 							factory: Limit(uMin, uMax),
 							inputs:  inList,
 							output:  out,
 						}), nil
 					} else {
-						return nil, fmt.Errorf("invalid output name %v", st.Get(4))
+						return nil, err
 					}
 				} else {
 					return nil, fmt.Errorf("invalid max value %v", st.Get(3))
@@ -713,14 +724,14 @@ func nonLinMethods() value.MethodMap {
 						if err != nil {
 							return nil, fmt.Errorf("invalid PID parameters: %v", err)
 						}
-						if out, err := checkIdent(st.Get(5).ToString(st)); err == nil {
+						if out, err := checkIdent(st.Get(5)); err == nil {
 							return s.add(SystemBlock{
 								factory: pid,
 								inputs:  inList,
 								output:  out,
 							}), nil
 						} else {
-							return nil, fmt.Errorf("invalid output name %v", st.Get(5))
+							return nil, err
 						}
 					} else {
 						return nil, fmt.Errorf("invalid Td value %v", st.Get(4))
@@ -778,14 +789,16 @@ func nonLinMethods() value.MethodMap {
 	}
 }
 
-func checkIdent(name string, err error) (string, error) {
-	if err != nil {
-		return name, err
+func checkIdent(v value.Value) (string, error) {
+	if str, ok := v.(value.String); ok {
+		name := string(str)
+		if !isIdent(name) {
+			return name, fmt.Errorf("invalid signal name %s", name)
+		}
+		return name, nil
+	} else {
+		return "", fmt.Errorf("signal name needs to be a string")
 	}
-	if !isIdent(name) {
-		return name, fmt.Errorf("invalid signal name %s", name)
-	}
-	return name, nil
 }
 
 func getInputList(st funcGen.Stack[value.Value], v value.Value) ([]string, error) {

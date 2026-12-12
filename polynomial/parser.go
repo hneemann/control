@@ -1471,17 +1471,11 @@ var Parser = value.New().
 		"constant that describes the parasitic PT1 term occurring in a real differentiation.").VarArgs(2, 4)).
 	AddStaticFunction("nonLinearSystem", funcGen.Function[value.Value]{
 		Func: func(stack funcGen.Stack[value.Value], closureStore []value.Value) (value.Value, error) {
-			if n, ok := stack.GetOptional(0, value.String("")).(value.String); ok {
-				return NonLinDescription{name: string(n)}, nil
-			} else {
-				return NonLinDescription{}, fmt.Errorf("nonLinearSystem requires a string as argument")
-			}
+			return NonLinDescription{}, nil
 		},
-		Args:   1,
+		Args:   0,
 		IsPure: false,
-	}.SetDescription("outputName", "Creates a non linear system. See the non linear simulation example for details on it's usage. "+
-		"If the non linear system is to be used as a nested system, an output signal name must be provided. "+
-		"This signal must be created in the system and represents the output value.").VarArgs(0, 1)).
+	}.SetDescription("Creates a non linear system. See the non linear simulation example for details on it's usage.")).
 	AddStaticFunction("linSolve", funcGen.Function[value.Value]{
 		Func: func(stack funcGen.Stack[value.Value], closureStore []value.Value) (value.Value, error) {
 			return LinSolve(stack.Get(0), stack.Get(1), stack)
