@@ -84,6 +84,8 @@ func createTranslatorFactory(tags []language.Tag) (TranslatorFactory, error) {
 		accept := request.Header.Get("Accept-Language")
 		tag, _ := language.MatchStrings(matcher, accept)
 		p := message.NewPrinter(tag)
-		return Translator{Printer: p, German: tag == language.German}
+		base, _ := tag.Base()
+		german, _ := language.German.Base()
+		return Translator{Printer: p, German: base == german}
 	}, nil
 }
