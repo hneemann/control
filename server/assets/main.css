@@ -140,8 +140,7 @@ div.buttons {
 }
 
 .menu-content {
-    display: block;
-    visibility: hidden;
+    display: none;
     position: absolute;
     top: 2ex;
     right: 1ex;
@@ -181,7 +180,7 @@ div.fileDialog {
     border-color: darkgray;
     background-color: white;
     padding: 1.5em 1em 1em 1em;
-    visibility: hidden;
+    display: none;
     position: fixed;
     top: 20%;
     left: 50%;

@@ -20,7 +20,7 @@ function showPopUpById(id, callOnHide) {
     setTimeout(function () {
         elementVisible = document.getElementById(id);
         if (elementVisible != null) {
-            elementVisible.style.visibility = "visible"
+            elementVisible.style.display = "block"
             aCallOnHide = callOnHide
         }
     })
@@ -56,7 +56,7 @@ function init() {
 
 function hidePopUp() {
     if (elementVisible != null) {
-        elementVisible.style.visibility = "hidden"
+        elementVisible.style.display = "none"
         elementVisible = null
         if (aCallOnHide != null) {
             aCallOnHide();
