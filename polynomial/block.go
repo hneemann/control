@@ -73,7 +73,7 @@ func Closure(c value.Closure) BlockFactory {
 		},
 		inputs:  c.Args,
 		outputs: 1,
-		name:    "function of input signals",
+		name:    "function",
 	}
 }
 
@@ -297,7 +297,7 @@ func Delay(delayTime float64) BlockFactory {
 		},
 		inputs:  1,
 		outputs: 1,
-		name:    "Delay",
+		name:    fmt.Sprintf("Delay %f", delayTime),
 	}
 }
 
@@ -343,7 +343,7 @@ type SystemBlock struct {
 }
 
 func (b SystemBlock) String() string {
-	return fmt.Sprintf("%s: %v->%v", b.factory.name, b.inputs, b.outputs)
+	return fmt.Sprintf("%v->{%s}->%v", b.inputs, b.factory.name, b.outputs)
 }
 
 type NonLinearSystem struct {
@@ -577,25 +577,18 @@ func (s NonLinDescription) ToFloat() (float64, bool) {
 
 func (s NonLinDescription) ToString(_ funcGen.Stack[value.Value]) (string, error) {
 	if len(s.outSignalNames) == 0 {
-		return "non linear system", nil
+		return fmt.Sprintf("non linear system of %d blocks", len(s.blocks)), nil
 	}
-	str := "non linear system "
-	first := true
+	var inputNames []string
 	for _, block := range s.blocks {
 		if len(block.inputs) == 0 {
-			if first {
-				str += "("
-				first = false
-			} else {
-				str += ", "
-			}
-			str += block.outputs[0]
+			inputNames = append(inputNames, block.outputs...)
 		}
 	}
-	if !first {
-		str += ")"
-	}
-	return str + " -> (" + strings.Join(s.outSignalNames, ", ") + ")", nil
+	return fmt.Sprintf("non linear system (%s) -> %d blocks -> (%s) ",
+		strings.Join(inputNames, ", "),
+		len(s.blocks)-len(inputNames),
+		strings.Join(s.outSignalNames, ", ")), nil
 }
 
 func (s NonLinDescription) GetType() value.Type {
@@ -683,7 +676,7 @@ func (s NonLinDescription) ToBlockFactory() (BlockFactory, error) {
 		},
 		inputs:  len(systemIn),
 		outputs: len(s.outSignalNames),
-		name:    fmt.Sprintf("%v->%v", s.outSignalNames, systemIn),
+		name:    fmt.Sprintf("non linear %v->%d blocks->%v", systemIn, len(s.blocks), s.outSignalNames),
 	}, nil
 }
 
