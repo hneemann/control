@@ -11,183 +11,219 @@ import (
 type BlockFactory struct {
 	creator BlockFactoryFunc
 	inputs  int
+	outputs int
 	name    string
 }
 
-type BlockFactoryFunc func([]*float64) (BlockNextFunc, error)
+type BlockFactoryFunc func(in []*float64, out []*float64) (BlockNextFunc, error)
 
-type BlockNextFunc func(t, dt float64) (float64, error)
+type BlockNextFunc func(t, dt float64) error
 
 func Gain(g float64) BlockFactory {
 	return BlockFactory{
-		creator: func(args []*float64) (BlockNextFunc, error) {
-			a := args[0]
-			return func(_, _ float64) (float64, error) {
-				return *a * g, nil
+		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
+			i := in[0]
+			o := out[0]
+			return func(_, _ float64) error {
+				*o = *i * g
+				return nil
 			}, nil
 		},
-		inputs: 1,
-		name:   fmt.Sprintf("Gain %f", g),
+		inputs:  1,
+		outputs: 1,
+		name:    fmt.Sprintf("Gain %f", g),
 	}
 }
 
 func Const(c float64) BlockFactory {
 	return BlockFactory{
-		creator: func(args []*float64) (BlockNextFunc, error) {
-			return func(_, _ float64) (float64, error) {
-				return c, nil
+		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
+			o := out[0]
+			return func(_, _ float64) error {
+				*o = c
+				return nil
 			}, nil
 		},
-		inputs: 0,
-		name:   fmt.Sprintf("Const %f", c),
+		inputs:  0,
+		outputs: 1,
+		name:    fmt.Sprintf("Const %f", c),
 	}
 }
 
 func Closure(c value.Closure) BlockFactory {
 	return BlockFactory{
-		creator: func(args []*float64) (BlockNextFunc, error) {
+		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
 			st := funcGen.NewEmptyStack[value.Value]()
-			vals := make([]value.Value, len(args))
-			return func(_, _ float64) (float64, error) {
-				for i, a := range args {
+			vals := make([]value.Value, len(in))
+			o := out[0]
+			return func(_, _ float64) error {
+				for i, a := range in {
 					vals[i] = value.Float(*a)
 				}
 				res, err := c.EvalSt(st, vals...)
 				if err != nil {
-					return 0, err
+					return err
 				}
 				if f, ok := res.ToFloat(); ok {
-					return f, nil
+					*o = f
+					return nil
 				}
-				return 0, fmt.Errorf("invalid return value %v", res)
+				return fmt.Errorf("invalid return value %v", res)
 			}, nil
 		},
-		inputs: c.Args,
-		name:   "function of input signals",
+		inputs:  c.Args,
+		outputs: 1,
+		name:    "function of input signals",
 	}
 }
 
 func ClosureTime(c value.Closure) BlockFactory {
 	return BlockFactory{
-		creator: func(args []*float64) (BlockNextFunc, error) {
+		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
 			st := funcGen.NewEmptyStack[value.Value]()
-			return func(t, _ float64) (float64, error) {
+			o := out[0]
+			return func(t, _ float64) error {
 				res, err := c.Eval(st, value.Float(t))
 				if err != nil {
-					return 0, err
+					return err
 				}
 				if f, ok := res.ToFloat(); ok {
-					return f, nil
+					*o = f
+					return nil
 				}
-				return 0, fmt.Errorf("invalid return value %v", res)
+				return fmt.Errorf("invalid return value %v", res)
 			}, nil
 		},
-		inputs: 0,
-		name:   "function of time",
+		inputs:  0,
+		outputs: 1,
+		name:    "function of time",
 	}
 }
 func Mul() BlockFactory {
 	return BlockFactory{
-		creator: func(args []*float64) (BlockNextFunc, error) {
-			a := args[0]
-			b := args[1]
-			return func(_, _ float64) (float64, error) {
-				return *a * *b, nil
+		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
+			a := in[0]
+			b := in[1]
+			o := out[0]
+			return func(_, _ float64) error {
+				*o = *a * *b
+				return nil
 			}, nil
 		},
-		inputs: 2,
-		name:   "Mul",
+		inputs:  2,
+		outputs: 1,
+		name:    "Mul",
 	}
 }
 
 func Div() BlockFactory {
 	return BlockFactory{
-		creator: func(args []*float64) (BlockNextFunc, error) {
-			a := args[0]
-			b := args[1]
-			return func(_, _ float64) (float64, error) {
-				return *a / *b, nil
+		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
+			a := in[0]
+			b := in[1]
+			o := out[0]
+			return func(_, _ float64) error {
+				*o = *a / *b
+				return nil
 			}, nil
 		},
-		inputs: 2,
-		name:   "Div",
+		inputs:  2,
+		outputs: 1,
+		name:    "Div",
 	}
 }
 
 func Add() BlockFactory {
 	return BlockFactory{
-		creator: func(args []*float64) (BlockNextFunc, error) {
-			a := args[0]
-			b := args[1]
-			return func(_, _ float64) (float64, error) {
-				return *a + *b, nil
+		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
+			a := in[0]
+			b := in[1]
+			o := out[0]
+			return func(_, _ float64) error {
+				*o = *a + *b
+				return nil
 			}, nil
 		},
-		inputs: 2,
-		name:   "Add",
+		inputs:  2,
+		outputs: 1,
+		name:    "Add",
 	}
 }
 
 func AddMultiple(n int) BlockFactory {
 	return BlockFactory{
-		creator: func(args []*float64) (BlockNextFunc, error) {
-			return func(_, _ float64) (float64, error) {
+		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
+			o := out[0]
+			return func(_, _ float64) error {
 				var sum float64
 				for i := 0; i < n; i++ {
-					sum += *args[i]
+					sum += *in[i]
 				}
-				return sum, nil
+				*o = sum
+				return nil
 			}, nil
 		},
-		inputs: n,
-		name:   "Add",
+		inputs:  n,
+		outputs: 1,
+		name:    "Add",
 	}
 }
 
 func Limit(min, max float64) BlockFactory {
 	return BlockFactory{
-		creator: func(args []*float64) (BlockNextFunc, error) {
-			in := args[0]
-			return func(_, _ float64) (float64, error) {
-				if *in < min {
-					return min, nil
-				} else if *in > max {
-					return max, nil
+		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
+			i := in[0]
+			o := out[0]
+			return func(_, _ float64) error {
+				if *i < min {
+					*o = min
+					return nil
+				} else if *i > max {
+					*o = max
+					return nil
 				}
-				return *in, nil
+				*o = *i
+				return nil
 			}, nil
 		},
-		inputs: 1,
-		name:   fmt.Sprintf("Limit %f-%f", min, max)}
+		inputs:  1,
+		outputs: 1,
+		name:    fmt.Sprintf("Limit %f-%f", min, max)}
 }
 
 func Sub() BlockFactory {
 	return BlockFactory{
-		creator: func(args []*float64) (BlockNextFunc, error) {
-			a := args[0]
-			b := args[1]
-			return func(_, _ float64) (float64, error) {
-				return *a - *b, nil
+		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
+			a := in[0]
+			b := in[1]
+			o := out[0]
+			return func(_, _ float64) error {
+				*o = *a - *b
+				return nil
 			}, nil
 		},
-		inputs: 2,
-		name:   "Sub",
+		inputs:  2,
+		outputs: 1,
+		name:    "Sub",
 	}
 }
 
 func Integrate() BlockFactory {
 	return BlockFactory{
-		creator: func(args []*float64) (BlockNextFunc, error) {
-			a := args[0]
+		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
+			a := in[0]
+			o := out[0]
 			var sum float64
-			return func(_, dt float64) (float64, error) {
+			return func(_, dt float64) error {
 				tf := sum
 				sum += *a * dt
-				return tf, nil
+				*o = tf
+				return nil
 			}, nil
 		},
-		inputs: 1,
-		name:   "Integrate",
+		inputs:  1,
+		outputs: 1,
+		name:    "Integrate",
 	}
 }
 
@@ -196,73 +232,80 @@ func BlockPID(kp, Ti, Td float64) (BlockFactory, error) {
 		return BlockFactory{}, fmt.Errorf("Ti must not be zero")
 	}
 	return BlockFactory{
-		creator: func(args []*float64) (BlockNextFunc, error) {
-			a := args[0]
+		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
+			a := in[0]
+			o := out[0]
 			var sum float64
 			var last float64
-			return func(_, dt float64) (float64, error) {
+			return func(_, dt float64) error {
 				dif := (*a - last) / dt
-				u := kp * (*a + sum/Ti + dif*Td)
+				*o = kp * (*a + sum/Ti + dif*Td)
 				last = *a
 				sum += *a * dt
-				return u, nil
+				return nil
 			}, nil
 		},
-		inputs: 1,
-		name:   fmt.Sprintf("PID kp=%f, Ti=%f, Td=%f", kp, Ti, Td),
+		inputs:  1,
+		outputs: 1,
+		name:    fmt.Sprintf("PID kp=%f, Ti=%f, Td=%f", kp, Ti, Td),
 	}, nil
 }
 
 func Differentiate() BlockFactory {
 	return BlockFactory{
-		creator: func(args []*float64) (BlockNextFunc, error) {
-			a := args[0]
+		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
+			a := in[0]
+			o := out[0]
 			var last float64
-			return func(_, dt float64) (float64, error) {
-				dif := (*a - last) / dt
+			return func(_, dt float64) error {
+				*o = (*a - last) / dt
 				last = *a
-				return dif, nil
+				return nil
 			}, nil
 		},
-		inputs: 1,
-		name:   "Differentiate",
+		inputs:  1,
+		outputs: 1,
+		name:    "Differentiate",
 	}
 }
 
 func Delay(delayTime float64) BlockFactory {
 	return BlockFactory{
-		creator: func(args []*float64) (BlockNextFunc, error) {
+		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
 			if delayTime <= 0 {
 				return nil, fmt.Errorf("delay time must be greater than zero")
 			}
-			a := args[0]
+			a := in[0]
+			o := out[0]
 			var buffer []float64
 			i := 0
 			n := 0
-			return func(_, dt float64) (float64, error) {
+			return func(_, dt float64) error {
 				if n == 0 {
 					n = int(delayTime / dt)
 					buffer = make([]float64, n)
 				}
 
-				d := buffer[i]
+				*o = buffer[i]
 				buffer[i] = *a
 				i++
 				if i >= n {
 					i = 0
 				}
-				return d, nil
+				return nil
 			}, nil
 		},
-		inputs: 1,
-		name:   "Delay",
+		inputs:  1,
+		outputs: 1,
+		name:    "Delay",
 	}
 }
 
 func BlockLinear(lin *Linear) BlockFactory {
 	return BlockFactory{
-		creator: func(args []*float64) (BlockNextFunc, error) {
-			in := args[0]
+		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
+			i := in[0]
+			o := out[0]
 			a, c, d, err := lin.GetStateSpaceRepresentation()
 			if err != nil {
 				return nil, err
@@ -271,48 +314,51 @@ func BlockLinear(lin *Linear) BlockFactory {
 			x := make(Vector, n)
 			xDot := make(Vector, n)
 			if n > 0 {
-				return func(_, dt float64) (float64, error) {
-					y := c.Mul(x) + d**in
+				return func(_, dt float64) error {
+					*o = c.Mul(x) + d**i
 
 					a.Mul(xDot, x)
-					xDot[n-1] += *in
+					xDot[n-1] += *i
 					x.Add(dt, xDot)
 
-					return y, nil
+					return nil
 				}, nil
 			} else {
-				return func(_, dt float64) (float64, error) {
-					return d * *in, nil
+				return func(_, dt float64) error {
+					*o = d * *i
+					return nil
 				}, nil
 			}
 		},
-		inputs: 1,
-		name:   fmt.Sprintf("Linear %v", lin),
+		inputs:  1,
+		outputs: 1,
+		name:    fmt.Sprintf("Linear %v", lin),
 	}
 }
 
 type SystemBlock struct {
 	factory BlockFactory
 	inputs  []string
-	output  string
+	outputs []string
 }
 
 func (b SystemBlock) String() string {
-	return fmt.Sprintf("%s: %v->%s", b.factory.name, b.inputs, b.output)
+	return fmt.Sprintf("%s: %v->%v", b.factory.name, b.inputs, b.outputs)
 }
 
 type NonLinearSystem struct {
-	blocks  []SystemBlock
-	outputs []string
-	next    []BlockNextFunc
-	values  []float64
+	blocks    []SystemBlock
+	signals   []string
+	next      []BlockNextFunc
+	values    []float64
+	newValues []float64
 }
 
-func (s *NonLinearSystem) AddBlock(inputs []string, output string, factory BlockFactory) *NonLinearSystem {
+func (s *NonLinearSystem) AddBlock(inputs []string, outputs []string, factory BlockFactory) *NonLinearSystem {
 	s.blocks = append(s.blocks, SystemBlock{
 		factory: factory,
 		inputs:  inputs,
-		output:  output,
+		outputs: outputs,
 	})
 	return s
 }
@@ -321,54 +367,77 @@ func NewNonLinearSystem() *NonLinearSystem {
 	return &NonLinearSystem{}
 }
 
-func (s *NonLinearSystem) Initialize() error {
-	var outputs []string
-	var outputMap = make(map[string]int)
-	for _, block := range s.blocks {
+func createSignals(blocks []SystemBlock) ([]string, map[string]int, error) {
+	var signals []string
+	var signalIndexMap = make(map[string]int)
+	for _, block := range blocks {
 		if len(block.inputs) != block.factory.inputs {
-			return fmt.Errorf("invalid number of inputs in '%v'", block)
+			return nil, nil, fmt.Errorf("invalid number of inputs in '%v'", block)
+		}
+		if len(block.outputs) != block.factory.outputs {
+			return nil, nil, fmt.Errorf("invalid number of outputs in '%v'", block)
+		}
+		if len(block.inputs) == 0 && len(block.outputs) != 1 {
+			return nil, nil, fmt.Errorf("blocks without inputs must have exactly one output, but '%v' has %d outputs", block, len(block.outputs))
 		}
 
-		if _, ok := outputMap[block.output]; ok {
-			return fmt.Errorf("signal %s is created twice", block.output)
+		for _, output := range block.outputs {
+			if _, ok := signalIndexMap[output]; ok {
+				return nil, nil, fmt.Errorf("signal %s is created twice", output)
+			}
+			signalIndexMap[output] = len(signals)
+			signals = append(signals, output)
 		}
-		outputMap[block.output] = len(outputs)
-		outputs = append(outputs, block.output)
 	}
-	if len(outputs) == 0 {
-		return fmt.Errorf("no outputs defined")
+	if len(signals) == 0 {
+		return nil, nil, fmt.Errorf("no outputs defined")
 	}
 
-	for _, block := range s.blocks {
+	for _, block := range blocks {
 		for _, input := range block.inputs {
-			if _, ok := outputMap[input]; !ok {
-				return fmt.Errorf("input %s is not defined", input)
+			if _, ok := signalIndexMap[input]; !ok {
+				return nil, nil, fmt.Errorf("input %s is not defined", input)
 			}
 		}
 	}
 
+	return signals, signalIndexMap, nil
+}
+
+func (s *NonLinearSystem) initialize() error {
+	signals, signalIndexMap, err := createSignals(s.blocks)
+	if err != nil {
+		return err
+	}
+
 	var next []BlockNextFunc
-	var values = make([]float64, len(outputs))
+	var values = make([]float64, len(signals))
+	var newValues = make([]float64, len(signals))
 	for _, block := range s.blocks {
-		args := make([]*float64, block.factory.inputs)
+		in := make([]*float64, block.factory.inputs)
 		for i, input := range block.inputs {
-			args[i] = &values[outputMap[input]]
+			in[i] = &values[signalIndexMap[input]]
 		}
-		nextFunc, err := block.factory.creator(args)
+		out := make([]*float64, block.factory.outputs)
+		for i, output := range block.outputs {
+			out[i] = &newValues[signalIndexMap[output]]
+		}
+		nextFunc, err := block.factory.creator(in, out)
 		if err != nil {
 			return fmt.Errorf("error creating block '%v': %w", block, err)
 		}
 		next = append(next, nextFunc)
 	}
 
-	s.outputs = outputs
+	s.signals = signals
 	s.next = next
 	s.values = values
+	s.newValues = newValues
 
 	return nil
 }
 
-func (s *NonLinearSystem) Run(tMax, dt float64, pointsExported int) (*dataSet, error) {
+func (s *NonLinearSystem) run(tMax, dt float64, pointsExported int) (*dataSet, error) {
 	if tMax <= 0 {
 		return nil, fmt.Errorf("tMax must be greater than 0")
 	}
@@ -389,10 +458,9 @@ func (s *NonLinearSystem) Run(tMax, dt float64, pointsExported int) (*dataSet, e
 
 	t := 0.0
 
-	nextValues := make([]float64, len(s.values))
 	dataSetRows := pointsExported + 10
 
-	resultData := newDataSet(dataSetRows, len(s.outputs)+1)
+	resultData := newDataSet(dataSetRows, len(s.signals)+1)
 
 	counter := 0
 	row := 0
@@ -412,12 +480,12 @@ func (s *NonLinearSystem) Run(tMax, dt float64, pointsExported int) (*dataSet, e
 
 		for i, next := range s.next {
 			var err error
-			nextValues[i], err = next(t, dt)
+			err = next(t, dt)
 			if err != nil {
 				return nil, fmt.Errorf("error in block %d: %w", i, err)
 			}
 		}
-		copy(s.values, nextValues)
+		copy(s.values, s.newValues)
 		t += dt
 	}
 
@@ -491,8 +559,8 @@ func isIdent(s string) bool {
 }
 
 type NonLinDescription struct {
-	blocks []SystemBlock
-	name   string
+	blocks         []SystemBlock
+	outSignalNames []string
 }
 
 func (s NonLinDescription) ToList() (*value.List, bool) {
@@ -508,10 +576,10 @@ func (s NonLinDescription) ToFloat() (float64, bool) {
 }
 
 func (s NonLinDescription) ToString(_ funcGen.Stack[value.Value]) (string, error) {
-	if s.name == "" {
+	if len(s.outSignalNames) == 0 {
 		return "non linear system", nil
 	}
-	str := "non linear system " + s.name
+	str := "non linear system "
 	first := true
 	for _, block := range s.blocks {
 		if len(block.inputs) == 0 {
@@ -521,13 +589,13 @@ func (s NonLinDescription) ToString(_ funcGen.Stack[value.Value]) (string, error
 			} else {
 				str += ", "
 			}
-			str += block.output
+			str += block.outputs[0]
 		}
 	}
 	if !first {
 		str += ")"
 	}
-	return str, nil
+	return str + " -> (" + strings.Join(s.outSignalNames, ", ") + ")", nil
 }
 
 func (s NonLinDescription) GetType() value.Type {
@@ -537,72 +605,85 @@ func (s NonLinDescription) GetType() value.Type {
 func (s *NonLinDescription) add(sb SystemBlock) NonLinDescription {
 	blocks := append(s.blocks, sb)
 	s.blocks = s.blocks[0:len(s.blocks):len(s.blocks)]
-	return NonLinDescription{name: s.name, blocks: blocks}
+	return NonLinDescription{outSignalNames: s.outSignalNames, blocks: blocks}
 }
 
 func (s NonLinDescription) ToBlockFactory() (BlockFactory, error) {
-	if s.name == "" {
-		return BlockFactory{}, fmt.Errorf("non linear system must have a named output signal")
+	if len(s.outSignalNames) == 0 {
+		return BlockFactory{}, fmt.Errorf("non linear system must have at least one named output signal")
 	}
+
+	_, signalIndexMap, err := createSignals(s.blocks)
+	if err != nil {
+		return BlockFactory{}, fmt.Errorf("error creating signals: %w", err)
+	}
+
+	outIndex := make([]int, len(s.outSignalNames))
+	for i, out := range s.outSignalNames {
+		var ok bool
+		outIndex[i], ok = signalIndexMap[out]
+		if !ok {
+			return BlockFactory{}, fmt.Errorf("output signal %s not found in output signal list", out)
+		}
+	}
+
 	var systemIn []string
-	outputNum := -1
-	for i, block := range s.blocks {
+	for _, block := range s.blocks {
 		if len(block.inputs) == 0 {
-			systemIn = append(systemIn, block.output)
+			systemIn = append(systemIn, block.outputs[0])
 		}
-		if s.name == block.output {
-			outputNum = i
-		}
-	}
-	if outputNum == -1 {
-		return BlockFactory{}, fmt.Errorf("non linear system must have a block with output signal named '%s'", s.name)
 	}
 
 	return BlockFactory{
-		creator: func(args []*float64) (BlockNextFunc, error) {
+		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
 			var blocks []SystemBlock
-			i := 0
+			index := 0
 			for _, b := range s.blocks {
 				if len(b.inputs) == 0 {
-					inNum := i
+					inNum := index
 					blocks = append(blocks, SystemBlock{
 						factory: BlockFactory{
-							creator: func([]*float64) (BlockNextFunc, error) {
-								return func(_, _ float64) (float64, error) {
-									return *args[inNum], nil
+							creator: func(_ []*float64, out []*float64) (BlockNextFunc, error) {
+								return func(_, _ float64) error {
+									*out[0] = *in[inNum]
+									return nil
 								}, nil
 							},
-							inputs: 0,
-							name:   fmt.Sprintf("input %d->%s", i, b.output),
+							inputs:  0,
+							outputs: 1,
+							name:    fmt.Sprintf("input %d->%s", index, b.outputs[0]),
 						},
-						inputs: []string{},
-						output: b.output,
+						inputs:  []string{},
+						outputs: b.outputs,
 					})
-					i++
+					index++
 				} else {
 					blocks = append(blocks, b)
 				}
 			}
 			nls := NonLinearSystem{blocks: blocks}
-			err := nls.Initialize()
+			err := nls.initialize()
 			if err != nil {
 				return nil, fmt.Errorf("error initializing nested non linear system: %w", err)
 			}
-			nextValues := make([]float64, len(nls.values))
-			return func(t, dt float64) (float64, error) {
-				for i, next := range nls.next {
+			return func(t, dt float64) error {
+				for _, next := range nls.next {
 					var err error
-					nextValues[i], err = next(t, dt)
+					err = next(t, dt)
 					if err != nil {
-						return 0, fmt.Errorf("error in block creating %s: %w", nls.blocks[i].output, err)
+						return fmt.Errorf("error in inner system evaluation: %w", err)
 					}
 				}
-				copy(nls.values, nextValues)
-				return nls.values[outputNum], nil
+				for i, outNum := range outIndex {
+					*out[i] = nls.newValues[outNum]
+				}
+				copy(nls.values, nls.newValues)
+				return nil
 			}, nil
 		},
-		inputs: len(systemIn),
-		name:   fmt.Sprintf("%s%v", s.name, systemIn),
+		inputs:  len(systemIn),
+		outputs: len(s.outSignalNames),
+		name:    fmt.Sprintf("%v->%v", s.outSignalNames, systemIn),
 	}, nil
 }
 
@@ -626,7 +707,7 @@ func nonLinMethods() value.MethodMap {
 				return s.add(SystemBlock{
 					factory: bf,
 					inputs:  []string{},
-					output:  out,
+					outputs: []string{out},
 				}), nil
 			} else {
 				return nil, err
@@ -635,20 +716,24 @@ func nonLinMethods() value.MethodMap {
 			"The argument 'name' gives the name of the output and the argument 'signal' specifies the input signal. "+
 			"It can be a constant or a function of time. If the signal is omitted, the constant 1 is used.").VarArgsMethod(1, 2),
 		"out": value.MethodAtType(1, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
-			if s.name != "" {
-				return nil, fmt.Errorf("output signal is already set to %s", s.name)
-			}
-			if out, err := checkIdent(st.Get(1)); err == nil {
-				return NonLinDescription{
-					blocks: s.blocks,
-					name:   out,
-				}, nil
-			} else {
+			out, err := getSignalList(st, st.Get(1))
+			if err != nil {
 				return nil, err
 			}
+			for _, o1 := range s.outSignalNames {
+				for _, o2 := range out {
+					if o1 == o2 {
+						return nil, fmt.Errorf("output signal '%s' is already declared", o2)
+					}
+				}
+			}
+			return NonLinDescription{
+				blocks:         s.blocks,
+				outSignalNames: append(s.outSignalNames, out...),
+			}, nil
 		}).SetMethodDescription("name", "Sets the output signal of the system. Is necessary only if the system is used as part of an other system."),
 		"block": value.MethodAtType(3, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
-			inList, err := getInputList(st, st.Get(1))
+			inList, err := getSignalList(st, st.Get(1))
 			if err != nil {
 				return nil, err
 			}
@@ -657,54 +742,56 @@ func nonLinMethods() value.MethodMap {
 			if err != nil {
 				return nil, err
 			}
-			if out, err := checkIdent(st.Get(3)); err == nil {
-				return s.add(SystemBlock{
-					factory: bf,
-					inputs:  inList,
-					output:  out,
-				}), nil
-			} else {
+			outList, err := getSignalList(st, st.Get(3))
+			if err != nil {
 				return nil, err
 			}
+			return s.add(SystemBlock{
+				factory: bf,
+				inputs:  inList,
+				outputs: outList,
+			}), nil
 		}).SetMethodDescription("in", "type", "out", "Adds a block to the system. The type can be a string representing a basic "+
 			"operation (\"+\", \"-\", \"*\", \"/\", \"differentiate\", \"integrate\"), a float value for a constant gain, a Linear System, or a function (function of input signals). "+
 			"If a function is used, and no input signals are specified, the function is assumed to be a function of time. Otherwise, "+
 			"the number of input signals must match the number of arguments of the function."),
 		"delay": value.MethodAtType(3, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
-			inList, err := getInputList(st, st.Get(1))
+			inList, err := getSignalList(st, st.Get(1))
 			if err != nil {
 				return nil, err
 			}
 			if delay, ok := st.Get(2).ToFloat(); ok {
-				if out, err := checkIdent(st.Get(3)); err == nil {
-					return s.add(SystemBlock{
-						factory: Delay(delay),
-						inputs:  inList,
-						output:  out,
-					}), nil
-				} else {
+				outList, err := getSignalList(st, st.Get(3))
+				if err != nil {
 					return nil, err
 				}
+
+				return s.add(SystemBlock{
+					factory: Delay(delay),
+					inputs:  inList,
+					outputs: outList,
+				}), nil
 			} else {
 				return nil, fmt.Errorf("invalid delay value %v", st.Get(2))
 			}
 		}).SetMethodDescription("in", "delayTime", "out", "Adds a delay block to the system."),
 		"limiter": value.MethodAtType(4, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
-			inList, err := getInputList(st, st.Get(1))
+			inList, err := getSignalList(st, st.Get(1))
 			if err != nil {
 				return nil, err
 			}
 			if uMin, ok := st.Get(2).ToFloat(); ok {
 				if uMax, ok := st.Get(3).ToFloat(); ok {
-					if out, err := checkIdent(st.Get(4)); err == nil {
-						return s.add(SystemBlock{
-							factory: Limit(uMin, uMax),
-							inputs:  inList,
-							output:  out,
-						}), nil
-					} else {
+					outList, err := getSignalList(st, st.Get(4))
+					if err != nil {
 						return nil, err
 					}
+
+					return s.add(SystemBlock{
+						factory: Limit(uMin, uMax),
+						inputs:  inList,
+						outputs: outList,
+					}), nil
 				} else {
 					return nil, fmt.Errorf("invalid max value %v", st.Get(3))
 				}
@@ -713,7 +800,7 @@ func nonLinMethods() value.MethodMap {
 			}
 		}).SetMethodDescription("in", "min", "max", "out", "Adds a limiter block to the system. The output is limited to the range [min, max]."),
 		"pid": value.MethodAtType(5, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
-			inList, err := getInputList(st, st.Get(1))
+			inList, err := getSignalList(st, st.Get(1))
 			if err != nil {
 				return nil, err
 			}
@@ -724,15 +811,17 @@ func nonLinMethods() value.MethodMap {
 						if err != nil {
 							return nil, fmt.Errorf("invalid PID parameters: %v", err)
 						}
-						if out, err := checkIdent(st.Get(5)); err == nil {
-							return s.add(SystemBlock{
-								factory: pid,
-								inputs:  inList,
-								output:  out,
-							}), nil
-						} else {
+
+						outList, err := getSignalList(st, st.Get(5))
+						if err != nil {
 							return nil, err
 						}
+
+						return s.add(SystemBlock{
+							factory: pid,
+							inputs:  inList,
+							outputs: outList,
+						}), nil
 					} else {
 						return nil, fmt.Errorf("invalid Td value %v", st.Get(4))
 					}
@@ -764,17 +853,17 @@ func nonLinMethods() value.MethodMap {
 			}
 
 			sys := &NonLinearSystem{blocks: s.blocks}
-			err := sys.Initialize()
+			err := sys.initialize()
 			if err != nil {
 				return nil, err
 			}
 
-			resultData, err := sys.Run(tMax, dt, points)
+			resultData, err := sys.run(tMax, dt, points)
 			if err != nil {
 				return nil, err
 			}
 			rm := make(map[string]value.Value)
-			for i, name := range sys.outputs {
+			for i, name := range sys.signals {
 				rm[name] = resultData.toPointList(0, i+1)
 			}
 
@@ -801,7 +890,7 @@ func checkIdent(v value.Value) (string, error) {
 	}
 }
 
-func getInputList(st funcGen.Stack[value.Value], v value.Value) ([]string, error) {
+func getSignalList(st funcGen.Stack[value.Value], v value.Value) ([]string, error) {
 	if s, ok := v.(value.String); ok {
 		if s == "" {
 			return []string{}, nil

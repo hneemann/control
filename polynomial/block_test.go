@@ -10,24 +10,24 @@ import (
 func TestSimple(t *testing.T) {
 
 	s := NewNonLinearSystem().
-		AddBlock([]string{}, "w", Const(1)).
-		AddBlock([]string{"ul"}, "y", BlockLinear(&Linear{
+		AddBlock([]string{}, []string{"w"}, Const(1)).
+		AddBlock([]string{"ul"}, []string{"y"}, BlockLinear(&Linear{
 			Numerator:   Polynomial{70},
 			Denominator: NewRoots(complex(-1, 0), complex(-2, 0), complex(-2.5, 0)).Polynomial(),
 		})).
-		AddBlock([]string{"e"}, "u", BlockLinear(Must(PID(0.3, 1.14, 0.77, 0.05)))).
-		AddBlock([]string{"w", "y"}, "e", Sub()).
-		AddBlock([]string{"u"}, "ul", Limit(0, 0.8))
+		AddBlock([]string{"e"}, []string{"u"}, BlockLinear(Must(PID(0.3, 1.14, 0.77, 0.05)))).
+		AddBlock([]string{"w", "y"}, []string{"e"}, Sub()).
+		AddBlock([]string{"u"}, []string{"ul"}, Limit(0, 0.8))
 
-	err := s.Initialize()
+	err := s.initialize()
 	assert.NoError(t, err)
 
-	data, err := s.Run(100, 0, 0)
+	data, err := s.run(100, 0, 0)
 	assert.NoError(t, err)
 
 	p := graph.Chart{Y: graph.AxisDescription{Bounds: graph.NewBounds(-0.2, 2)}}
 
-	for n, name := range s.outputs {
+	for n, name := range s.signals {
 		style := graph.GetColor(n)
 		p.AddContent(graph.Scatter{
 			Points:         data.toPoints(0, n+1),
