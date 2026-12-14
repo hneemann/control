@@ -748,6 +748,36 @@ func nonLinMethods() value.MethodMap {
 			"operation (\"+\", \"-\", \"*\", \"/\", \"differentiate\", \"integrate\"), a float value for a constant gain, a Linear System, or a function (function of input signals). "+
 			"If a function is used, and no input signals are specified, the function is assumed to be a function of time. Otherwise, "+
 			"the number of input signals must match the number of arguments of the function."),
+		"integrate": value.MethodAtType(2, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
+			inList, err := getSignalList(st, st.Get(1))
+			if err != nil {
+				return nil, err
+			}
+			outList, err := getSignalList(st, st.Get(2))
+			if err != nil {
+				return nil, err
+			}
+			return s.add(SystemBlock{
+				factory: Integrate(),
+				inputs:  inList,
+				outputs: outList,
+			}), nil
+		}).SetMethodDescription("in", "out", "Adds an integrator block to the system."),
+		"differentiate": value.MethodAtType(2, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
+			inList, err := getSignalList(st, st.Get(1))
+			if err != nil {
+				return nil, err
+			}
+			outList, err := getSignalList(st, st.Get(2))
+			if err != nil {
+				return nil, err
+			}
+			return s.add(SystemBlock{
+				factory: Differentiate(),
+				inputs:  inList,
+				outputs: outList,
+			}), nil
+		}).SetMethodDescription("in", "out", "Adds a differentiator block to the system."),
 		"delay": value.MethodAtType(3, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
 			inList, err := getSignalList(st, st.Get(1))
 			if err != nil {
