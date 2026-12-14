@@ -169,6 +169,43 @@ func AddMultiple(n int) BlockFactory {
 	}
 }
 
+func Sum(operations string) (BlockFactory, error) {
+	var factors []float64
+	for _, c := range operations {
+		switch c {
+		case '+':
+			factors = append(factors, 1)
+		case '-':
+			factors = append(factors, -1)
+		default:
+			return BlockFactory{}, fmt.Errorf("invalid character '%c' in operations string for sum. Only '+' and '-' are allowed", c)
+		}
+	}
+	if len(factors) < 2 {
+		return BlockFactory{}, fmt.Errorf("operations string in sum must have at least two characters")
+	}
+	return WeightedSum(factors), nil
+}
+
+func WeightedSum(factors []float64) BlockFactory {
+	return BlockFactory{
+		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
+			o := out[0]
+			return func(_, _ float64) error {
+				var sum float64
+				for i, fac := range factors {
+					sum += *in[i] * fac
+				}
+				*o = sum
+				return nil
+			}, nil
+		},
+		inputs:  len(factors),
+		outputs: 1,
+		name:    fmt.Sprintf("Sum%v", factors),
+	}
+}
+
 func Limit(min, max float64) BlockFactory {
 	return BlockFactory{
 		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
@@ -515,6 +552,8 @@ func valueToBlock(blockValue value.Value, in []string) (BlockFactory, error) {
 			return Differentiate(), nil
 		case "int", "integrate":
 			return Integrate(), nil
+		default:
+			return Sum(str)
 		}
 	}
 	if c, ok := blockValue.ToFloat(); ok {
@@ -748,6 +787,31 @@ func nonLinMethods() value.MethodMap {
 			"operation (\"+\", \"-\", \"*\", \"/\", \"differentiate\", \"integrate\"), a float value for a constant gain, a Linear System, or a function (function of input signals). "+
 			"If a function is used, and no input signals are specified, the function is assumed to be a function of time. Otherwise, "+
 			"the number of input signals must match the number of arguments of the function."),
+		"sum": value.MethodAtType(3, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
+			inList, err := getSignalList(st, st.Get(1))
+			if err != nil {
+				return nil, err
+			}
+			if operation, ok := st.Get(2).(value.String); ok {
+				bf, err := Sum(string(operation))
+				if err != nil {
+					return nil, err
+				}
+				outList, err := getSignalList(st, st.Get(3))
+				if err != nil {
+					return nil, err
+				}
+				return s.add(SystemBlock{
+					factory: bf,
+					inputs:  inList,
+					outputs: outList,
+				}), nil
+			} else {
+				return nil, fmt.Errorf("operations argument must be a string of '+' and '-' characters")
+			}
+		}).SetMethodDescription("in", "operations", "out", "Adds a block to the system which sums the input signals. "+
+			"The argument 'operations' needs to be a string consisting of '+' and '-' characters, where each character "+
+			"specifies whether the corresponding input signal is added or subtracted"),
 		"integrate": value.MethodAtType(2, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
 			inList, err := getSignalList(st, st.Get(1))
 			if err != nil {
