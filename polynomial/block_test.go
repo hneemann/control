@@ -104,13 +104,11 @@ func PT2_Calculated(T,d)
 
 func PT2_Simulated(T,d)
   nonLinearSystem()
-    .in(1,"w")
-    .sum(["w", "vi1", "i2"], "+--", "e")
-    .block("e", 1/(T*T), "g")
-    .integrate("g","i1")
-    .integrate("i1","i2")
-    .block("i1", 2*d*T, "vi1")
-    .sim(40, 1e-6).i2;
+    .in(1,"u")
+    .weightedSum(["u", "yp", "y"], [1/T^2, -2*d/T, -1/T^2], "ypp")
+    .integrate("ypp","yp")
+    .integrate("yp","y")
+    .sim(40, 1e-6).y;
   
 let T=1;
 let d=0.1;

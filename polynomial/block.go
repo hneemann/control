@@ -202,7 +202,7 @@ func WeightedSum(factors []float64) BlockFactory {
 		},
 		inputs:  len(factors),
 		outputs: 1,
-		name:    fmt.Sprintf("Sum%v", factors),
+		name:    fmt.Sprintf("WeightedSum%v", factors),
 	}
 }
 
@@ -529,7 +529,7 @@ func (s *NonLinearSystem) run(tMax, dt float64, pointsExported int) (*dataSet, e
 	return resultData, nil
 }
 
-func valueToBlock(blockValue value.Value, in []string) (BlockFactory, error) {
+func valueToBlock(blockValue value.Value, in []string, st funcGen.Stack[value.Value]) (BlockFactory, error) {
 	if lin, ok := blockValue.(*Linear); ok {
 		return BlockLinear(lin), nil
 	}
@@ -574,6 +574,22 @@ func valueToBlock(blockValue value.Value, in []string) (BlockFactory, error) {
 
 	if nls, ok := blockValue.(NonLinDescription); ok {
 		return nls.ToBlockFactory()
+	}
+
+	if factorValues, ok := blockValue.(*value.List); ok {
+		slice, err := factorValues.ToSlice(st)
+		if err != nil {
+			return BlockFactory{}, fmt.Errorf("error evaluating weightedSum factors: %v", err)
+		}
+		factors := make([]float64, len(slice))
+		for i, v := range slice {
+			if f, ok := v.ToFloat(); ok {
+				factors[i] = f
+			} else {
+				return BlockFactory{}, fmt.Errorf("error evaluating weightedSum factors: factor %d is not a number: %v", i, v)
+			}
+		}
+		return WeightedSum(factors), nil
 	}
 
 	return BlockFactory{}, fmt.Errorf("invalid block type %v", blockValue)
@@ -730,7 +746,7 @@ func nonLinMethods() value.MethodMap {
 			} else {
 				val := st.Get(1)
 				var err error
-				bf, err = valueToBlock(val, []string{})
+				bf, err = valueToBlock(val, []string{}, st)
 				if err != nil {
 					return nil, fmt.Errorf("only a function or a constant can be used in an input block: %w", err)
 				}
@@ -770,7 +786,7 @@ func nonLinMethods() value.MethodMap {
 				return nil, err
 			}
 			val := st.Get(2)
-			bf, err := valueToBlock(val, inList)
+			bf, err := valueToBlock(val, inList, st)
 			if err != nil {
 				return nil, err
 			}
@@ -812,6 +828,39 @@ func nonLinMethods() value.MethodMap {
 		}).SetMethodDescription("in", "operations", "out", "Adds a block to the system which sums the input signals. "+
 			"The argument 'operations' needs to be a string consisting of '+' and '-' characters, where each character "+
 			"specifies whether the corresponding input signal is added or subtracted"),
+		"weightedSum": value.MethodAtType(3, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
+			inList, err := getSignalList(st, st.Get(1))
+			if err != nil {
+				return nil, err
+			}
+			if factorValues, ok := st.Get(2).(*value.List); ok {
+				slice, err := factorValues.ToSlice(st)
+				if err != nil {
+					return nil, fmt.Errorf("error evaluating weightedSum factors: %v", err)
+				}
+				factors := make([]float64, len(slice))
+				for i, v := range slice {
+					if f, ok := v.ToFloat(); ok {
+						factors[i] = f
+					} else {
+						return nil, fmt.Errorf("error evaluating weightedSum factors: factor %d is not a number: %v", i, v)
+					}
+				}
+
+				outList, err := getSignalList(st, st.Get(3))
+				if err != nil {
+					return nil, err
+				}
+				return s.add(SystemBlock{
+					factory: WeightedSum(factors),
+					inputs:  inList,
+					outputs: outList,
+				}), nil
+			} else {
+				return nil, fmt.Errorf("operation argument must be a list of floats")
+			}
+		}).SetMethodDescription("in", "[factor, ...]", "out", "Adds a block to the system which calculates the weighted sum of the input signals. "+
+			"Each input signal is multiplied by the corresponding factor in the list of factors, and the results are summed to produce the output signal."),
 		"integrate": value.MethodAtType(2, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
 			inList, err := getSignalList(st, st.Get(1))
 			if err != nil {
