@@ -519,7 +519,7 @@ func (s *NonLinearSystem) run(tMax, dt float64, pointsExported int) (*dataSet, e
 			var err error
 			err = next(t, dt)
 			if err != nil {
-				return nil, fmt.Errorf("error in block %d: %w", i, err)
+				return nil, fmt.Errorf("error in block %d: %w", i+1, err)
 			}
 		}
 		copy(s.values, s.newValues)
@@ -577,22 +577,33 @@ func valueToBlock(blockValue value.Value, in []string, st funcGen.Stack[value.Va
 	}
 
 	if factorValues, ok := blockValue.(*value.List); ok {
+		factors, err := valuesToFloats(st, factorValues)
+		if err != nil {
+			return BlockFactory{}, err
+		}
+		return WeightedSum(factors), nil
+	}
+
+	return BlockFactory{}, fmt.Errorf("invalid block type %v", blockValue)
+}
+
+func valuesToFloats(st funcGen.Stack[value.Value], val value.Value) ([]float64, error) {
+	if factorValues, ok := val.(*value.List); ok {
 		slice, err := factorValues.ToSlice(st)
 		if err != nil {
-			return BlockFactory{}, fmt.Errorf("error evaluating weightedSum factors: %v", err)
+			return nil, fmt.Errorf("error evaluating weightedSum factors: %v", err)
 		}
 		factors := make([]float64, len(slice))
 		for i, v := range slice {
 			if f, ok := v.ToFloat(); ok {
 				factors[i] = f
 			} else {
-				return BlockFactory{}, fmt.Errorf("error evaluating weightedSum factors: factor %d is not a number: %v", i, v)
+				return nil, fmt.Errorf("error evaluating weightedSum factors: factor %d is not a number: %v", i+1, v)
 			}
 		}
-		return WeightedSum(factors), nil
+		return factors, nil
 	}
-
-	return BlockFactory{}, fmt.Errorf("invalid block type %v", blockValue)
+	return nil, fmt.Errorf("error evaluating weightedSum factors: %v is not a list", val)
 }
 
 func isIdent(s string) bool {
@@ -699,7 +710,7 @@ func (s NonLinDescription) ToBlockFactory() (BlockFactory, error) {
 							},
 							inputs:  0,
 							outputs: 1,
-							name:    fmt.Sprintf("input %d->%s", index, b.outputs[0]),
+							name:    fmt.Sprintf("input %d->%s", index+1, b.outputs[0]),
 						},
 						inputs:  []string{},
 						outputs: b.outputs,
@@ -833,32 +844,19 @@ func nonLinMethods() value.MethodMap {
 			if err != nil {
 				return nil, err
 			}
-			if factorValues, ok := st.Get(2).(*value.List); ok {
-				slice, err := factorValues.ToSlice(st)
-				if err != nil {
-					return nil, fmt.Errorf("error evaluating weightedSum factors: %v", err)
-				}
-				factors := make([]float64, len(slice))
-				for i, v := range slice {
-					if f, ok := v.ToFloat(); ok {
-						factors[i] = f
-					} else {
-						return nil, fmt.Errorf("error evaluating weightedSum factors: factor %d is not a number: %v", i, v)
-					}
-				}
-
-				outList, err := getSignalList(st, st.Get(3))
-				if err != nil {
-					return nil, err
-				}
-				return s.add(SystemBlock{
-					factory: WeightedSum(factors),
-					inputs:  inList,
-					outputs: outList,
-				}), nil
-			} else {
-				return nil, fmt.Errorf("operation argument must be a list of floats")
+			factors, err := valuesToFloats(st, st.Get(2))
+			if err != nil {
+				return nil, err
 			}
+			outList, err := getSignalList(st, st.Get(3))
+			if err != nil {
+				return nil, err
+			}
+			return s.add(SystemBlock{
+				factory: WeightedSum(factors),
+				inputs:  inList,
+				outputs: outList,
+			}), nil
 		}).SetMethodDescription("in", "[factor, ...]", "out", "Adds a block to the system which calculates the weighted sum of the input signals. "+
 			"Each input signal is multiplied by the corresponding factor in the list of factors, and the results are summed to produce the output signal."),
 		"integrate": value.MethodAtType(2, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
