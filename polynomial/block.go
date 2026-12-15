@@ -810,10 +810,15 @@ func nonLinMethods() value.MethodMap {
 				inputs:  inList,
 				outputs: outList,
 			}), nil
-		}).SetMethodDescription("in", "type", "out", "Adds a block to the system. The type can be a string representing a basic "+
-			"operation (\"+\", \"-\", \"*\", \"/\", \"differentiate\", \"integrate\"), a float value for a constant gain, a Linear System, or a function (function of input signals). "+
+		}).SetMethodDescription("in", "behavior", "out", "Adds a block to the system. The behavior can be a string representing a basic "+
+			"operation (\"+\", \"-\", \"*\", \"/\", \"differentiate\", \"integrate\"), a float value for a constant gain, a Linear System, or a "+
+			"function (function of input signals). "+
 			"If a function is used, and no input signals are specified, the function is assumed to be a function of time. Otherwise, "+
-			"the number of input signals must match the number of arguments of the function."),
+			"the number of input signals must match the number of arguments of the function. "+
+			"It is also possible to use a list of factors as behavior for a weighted sum of the input signals. "+
+			"In this case the number of input signals must match the number of factors in the list. "+
+			"Also a non linear system can be used as behavior. This allows a hierarchical composition of systems. "+
+			"The input and output signals of the block are specified by a string or a list of strings in the arguments 'in' and 'out'."),
 		"sum": value.MethodAtType(3, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
 			inList, err := getSignalList(st, st.Get(1))
 			if err != nil {
@@ -1007,6 +1012,7 @@ func nonLinMethods() value.MethodMap {
 			"The argument pointsExported specifies how many points should be exported. The time step dt is used for the simulation itself, "+
 			"but not every point needs to be exported. For example, if only every 10th point is exported, this is sufficient for a "+
 			"graphical representation but requires significantly less memory. "+
+			"By default, around 1000 points are exported. "+
 			"The return value is a map of output signals, where each signal is a list of points. "+
 			"The Euler method is used to solve the differential equations. This method is sufficient for most simple cases, but it is not well suited for more complex systems.").VarArgsMethod(1, 3),
 	}
