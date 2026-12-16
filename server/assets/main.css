@@ -41,7 +41,6 @@
     }
     div.fileDialog {
         width: 30em;
-        margin-left: -15em;
     }
 }
 
@@ -62,8 +61,7 @@
         grid-template-rows: min-content 1fr;
     }
     div.fileDialog {
-        width: 20em;
-        margin-left: -10em;
+        width: calc( 100vw - 4em );
     }
     textarea.source {
         resize: vertical;
@@ -182,8 +180,9 @@ div.fileDialog {
     padding: 1.5em 1em 1em 1em;
     display: none;
     position: fixed;
-    top: 20%;
+    top: 50%;
     left: 50%;
+    transform: translate(-50%, -50%);
     z-index: 5;
 }
 
