@@ -67,7 +67,8 @@
     <a onclick="hidePopUp()" href="documentation.html" target="_blank">{{$.MsgID "documentation"}}</a>
     <a onclick="sourceLink()" title='{{$.MsgID "copyLink" }}'>{{$.MsgID "sourceLink"}}</a>
     <a onclick="qrLink()" title='{{$.MsgID "qrLinkTitle" }}'>{{$.MsgID "qrLink"}}</a>
-    {{if $.German}}<a onclick="hidePopUp()" href="/assets/Kurzanleitung.pdf" target="_blank">Kurzanleitung</a>{{end}}
+    {{if $.German}}<a onclick="hidePopUp()" href="/assets/Kurzanleitung.pdf" target="_blank">Kurzanleitung</a>
+           {{else}}<a onclick="hidePopUp()" href="/assets/QuickGuide.pdf" target="_blank">Quick Guide</a>{{end}}
     <a onclick="showPopUpById('infoDialog')">{{$.MsgID "info"}}</a>
     {{if $.ShowLogout}}<a onclick="hidePopUp()" href="/logout/">{{$.MsgID "logout"}}</a>{{end}}
 </nav>

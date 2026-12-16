@@ -1010,7 +1010,7 @@ func nonLinMethods() value.MethodMap {
 		}).SetMethodDescription("tMax", "dt", "pointsExported", "Simulates the system and returns a map of output signals. "+
 			"The first argument is the maximum simulation time, the second argument is the time step (if set to 0, the default value tMax*1e-6 is used). "+
 			"The argument pointsExported specifies how many points should be exported. The time step dt is used for the simulation itself, "+
-			"but not every point needs to be exported. For example, if only every 10th point is exported, this is sufficient for a "+
+			"but not every point needs to be stored. For example, if only every 1000th point is stored, this is sufficient for a "+
 			"graphical representation but requires significantly less memory. "+
 			"By default, around 1000 points are exported. "+
 			"The return value is a map of output signals, where each signal is a list of points. "+
