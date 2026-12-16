@@ -14,19 +14,18 @@
     {{end}}
     </ol>
     {{range .}}
-    <div class="help-section">
-        <hr/>
-        <h3 id="{{.Name}}">{{.Name}}</h3>
-        <p>{{.Description}}</p>
-        {{.Type}}:
-        <div style="margin-left: 1em;">
-        {{range .Functions}}
-           <h4>{{.Name}}({{range $i,$a := .Description.Args}}{{if $i}}, {{end}}{{$a}}{{end}})</h4>
-           <div style="margin-left: 1em;">
-             {{.Description.Description}}
-           </div>
-        {{end}}
-        </div>
+    <hr>
+    <h3 id="{{.Name}}">{{.Name}}</h3>
+    <p>{{.Description}}</p>
+    {{.Type}}:
+    <div style="margin-left: 1em;">
+    {{range .Functions}}
+       <h4>{{.Name}}({{range $i,$a := .Description.Args}}{{if $i}}, {{end}}{{$a}}{{end}})</h4>
+       <div style="margin-left: 1em;">
+         {{.Description.Description}}
+       </div>
+    {{end}}
+    </div>
     {{end}}
 </body>
 </html>

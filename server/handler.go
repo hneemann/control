@@ -285,9 +285,9 @@ func writeOk(writer http.ResponseWriter, ok bool) {
 var docuTemp = Templates.Lookup("docu.html")
 
 func CreateDocumentation() http.HandlerFunc {
+	documentation := polynomial.ParserFunctionGenerator.GetDocumentation()
 	return func(writer http.ResponseWriter, request *http.Request) {
-		writer.Header().Set("Content-Type", "text/html; charset=utf-8")
-		err := docuTemp.Execute(writer, polynomial.ParserFunctionGenerator.GetDocumentation())
+		err := docuTemp.Execute(writer, documentation)
 		if err != nil {
 			log.Println(err)
 		}
