@@ -7,6 +7,7 @@ import (
 	"github.com/hneemann/control/polynomial"
 	"github.com/hneemann/control/server"
 	"github.com/hneemann/control/server/data"
+	"github.com/hneemann/control/server/gzipc"
 	"github.com/hneemann/control/server/qr"
 	"github.com/hneemann/session"
 	"github.com/hneemann/session/fileSys"
@@ -143,7 +144,7 @@ func main() {
 	examples := server.ReadExamples()
 	mux.HandleFunc("/", sc.CheckSessionFunc(server.CreateMain(examples, *onServer, i18nFunc, *impressum, qrGenerator, !*oidc)))
 	mux.HandleFunc("/documentation.html", server.CreateDocumentation())
-	mux.Handle("/assets/", Cache(http.FileServer(http.FS(server.Assets)), 180, !*debug))
+	mux.Handle("/assets/", gzipc.New(Cache(http.FileServer(http.FS(server.Assets)), 180, !*debug), *debug))
 	if *onServer {
 		mux.HandleFunc("/execute/", sc.CheckSessionRestFunc(server.Execute))
 	}
