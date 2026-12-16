@@ -772,7 +772,7 @@ func nonLinMethods() value.MethodMap {
 				return nil, err
 			}
 		}).SetMethodDescription("signal", "name", "Adds a constant or a function of time as an input to the system. "+
-			"The argument 'name' gives the name of the output and the argument 'signal' specifies the input signal. "+
+			"The argument 'name' gives the name of the signal and the argument 'signal' specifies the input signal itself. "+
 			"It can be a constant or a function of time. If the signal is omitted, the constant 1 is used.").VarArgsMethod(1, 2),
 		"out": value.MethodAtType(1, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
 			out, err := getSignalList(st, st.Get(1))
