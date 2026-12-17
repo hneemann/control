@@ -227,6 +227,9 @@ function showSaveAs() {
 function saveSource() {
     let formData = new FormData();
     let filename = document.getElementById('saveDialogFilename');
+    if (filename.value.trim() === "") {
+        filename.value = "_temp";
+    }
     formData.append('cmd', "exists");
     formData.append('name', filename.value);
     fetchHelperForm("/files/", formData, text => {
