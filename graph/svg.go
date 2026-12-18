@@ -229,6 +229,9 @@ func (s *SVG) DrawText(a Point, text string, orientation Orientation, style *Sty
 }
 
 var unicodeMap = map[rune]string{
+	'<': `<`,
+	'>': `>`,
+	'=': `=`,
 	'°': `^{\circ}`,
 	'±': `\pm`,
 	'⁰': `^{0}`,
@@ -303,29 +306,21 @@ var unicodeMap = map[rune]string{
 func unicodeToLaTeX(text string) string {
 	var w strings.Builder
 	inUserMath := false
-	lastWasMath := false
 	for _, r := range text {
 		if c, ok := unicodeMap[r]; ok {
 			if !inUserMath {
-				if !lastWasMath {
-					w.WriteRune('$')
-					lastWasMath = true
-				}
+				w.WriteRune('$')
+				w.WriteString(c)
+				w.WriteRune('$')
+			} else {
+				w.WriteString(c)
 			}
-			w.WriteString(c)
 		} else {
 			if r == '$' {
 				inUserMath = !inUserMath
 			}
-			if lastWasMath {
-				w.WriteRune('$')
-				lastWasMath = false
-			}
 			w.WriteRune(r)
 		}
-	}
-	if lastWasMath {
-		w.WriteRune('$')
 	}
 	return w.String()
 }

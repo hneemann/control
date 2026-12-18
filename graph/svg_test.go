@@ -41,9 +41,11 @@ func Test_unicodeToLaTeX(t *testing.T) {
 		{name: "latex", text: "$L=100mA$", want: "$L=100mA$"},
 		{name: "latex2", text: "$R=100Ω$", want: "$R=100\\Omega$"},
 		{name: "latex3", text: "$R=100$Ω", want: "$R=100$$\\Omega$"},
-		{name: "double", text: "ωτ", want: "$\\omega\\tau$"},
-		{name: "double2", text: "(ωτ)", want: "($\\omega\\tau$)"},
+		{name: "latex4", text: "R=100Ω", want: "R$=$100$\\Omega$"},
+		{name: "double", text: "ωτ", want: "$\\omega$$\\tau$"},
+		{name: "double2", text: "(ωτ)", want: "($\\omega$$\\tau$)"},
 		{name: "sub", text: "G₀", want: "G$_{0}$"},
+		{name: "sub2", text: "$G₀$", want: "$G_{0}$"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
