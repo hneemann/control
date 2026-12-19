@@ -12,21 +12,24 @@ func Test_parseSupSub(t *testing.T) {
 		expected string
 	}{
 		{name: "simple", text: "Hello World", expected: "Hello World"},
-		{name: "sub1", text: "G_{0}", expected: "G<tspan style=\"font-size:70%;baseline-shift:sub\">0</tspan>"},
+		{name: "sub1", text: "G_{0}", expected: "G<span style=\"font-size:70%;baseline-shift:sub\">0</span>"},
+		{name: "sub1", text: "G_{a>1}", expected: "G<span style=\"font-size:70%;baseline-shift:sub\">a&gt;1</span>"},
 		{name: "sub-", text: "G_0", expected: "G_0"},
-		{name: "sub2", text: "G_{min}", expected: "G<tspan style=\"font-size:70%;baseline-shift:sub\">min</tspan>"},
-		{name: "sup1", text: "G^{0}", expected: "G<tspan style=\"font-size:70%;baseline-shift:super\">0</tspan>"},
+		{name: "sub2", text: "G_{min}", expected: "G<span style=\"font-size:70%;baseline-shift:sub\">min</span>"},
+		{name: "sup1", text: "G^{0}", expected: "G<span style=\"font-size:70%;baseline-shift:super\">0</span>"},
+		{name: "sup1", text: "G^{a<1}", expected: "G<span style=\"font-size:70%;baseline-shift:super\">a&lt;1</span>"},
 		{name: "sup-", text: "G^0", expected: "G^0"},
-		{name: "sup2", text: "G^{min}", expected: "G<tspan style=\"font-size:70%;baseline-shift:super\">min</tspan>"},
+		{name: "sup2", text: "G^{min}", expected: "G<span style=\"font-size:70%;baseline-shift:super\">min</span>"},
 		{name: "subErr", text: "G_{min", expected: "Gmin"},
 		{name: "supErr", text: "G^{min", expected: "Gmin"},
 
-		{name: "LaTeX", text: "Test: G^{0}", expected: "Test: G<tspan style=\"font-size:70%;baseline-shift:super\">0</tspan>"},
-		{name: "LaTeX2", text: "Test: $G$", expected: "Test: <tspan style=\"font-style: italic;font-family: 'Times New Roman', Times, serif;\">G</tspan>"},
+		{name: "LaTeX", text: "Test: G^{0}", expected: "Test: G<span style=\"font-size:70%;baseline-shift:super\">0</span>"},
+		{name: "LaTeX2", text: "Test: $G$", expected: "Test: <span style=\"font-style: italic;font-family: 'Times New Roman', Times, serif;\">G</span>"},
+		{name: "LaTeX2", text: "Test: $G<1$", expected: "Test: <span style=\"font-style: italic;font-family: 'Times New Roman', Times, serif;\">G&lt;1</span>"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.expected, parseSupSub(tt.text, "tspan"))
+			assert.Equal(t, tt.expected, ParseSupSub(tt.text))
 		})
 	}
 }

@@ -155,8 +155,8 @@ let simNormal  = (K*G).loop().simStep(6);
 
 plot(
   simNormal.graph().      line(green, "$y$ ($u$ unlimited)"),
-  simLimited.uLim.graph().line(blue,  "$u$ limited"),
   simLimited.y.graph().   line(black, "$y$ ($u$ limited)"),
+  simLimited.uLim.graph().line(blue,  "$u$ limited"),
   yConst(1)
 ).legendPos(2,0.7)
  .labels("$t / s$", "$h(t)$")

@@ -220,9 +220,9 @@ func (s *SVG) DrawText(a Point, text string, orientation Orientation, style *Sty
 			Attr("y", fmt.Sprintf("%0.2f", s.rect.Max.Y-a.Y)).
 			Attr("style", s.styleString(style)+st)
 		if s.latex {
-			s.w.WriteHTML(template.HTML(unicodeToLaTeX(text)))
+			s.w.Write(unicodeToLaTeX(text))
 		} else {
-			s.w.WriteHTML(template.HTML(parseSupSub(text, "tspan")))
+			parseSupSub(s.w, text, "tspan")
 		}
 		s.w.Close()
 	}
@@ -332,10 +332,12 @@ func unicodeToLaTeX(text string) string {
 // If the text contains the LaTeX math mode character '$', a Times New Roman
 // font with italic font style is used.
 func ParseSupSub(text string) string {
-	return parseSupSub(text, "span")
+	w := xmlWriter.New()
+	parseSupSub(w, text, "span")
+	return w.String()
 }
 
-func parseSupSub(text string, tag string) string {
+func parseSupSub(w *xmlWriter.XMLWriter, text string, tag template.HTML) {
 	const (
 		normal = iota
 		superscriptFirst
@@ -343,7 +345,6 @@ func parseSupSub(text string, tag string) string {
 		subscriptFirst
 		subscript
 	)
-	var w strings.Builder
 	mode := normal
 	inMath := false
 	arg := ""
@@ -351,13 +352,13 @@ func parseSupSub(text string, tag string) string {
 		if r == '$' {
 			if inMath {
 				inMath = false
-				w.WriteString("</")
-				w.WriteString(tag)
-				w.WriteString(">")
+				w.WriteHTML("</")
+				w.WriteHTML(tag)
+				w.WriteHTML(">")
 			} else {
-				w.WriteString("<")
-				w.WriteString(tag)
-				w.WriteString(" style=\"font-style: italic;font-family: 'Times New Roman', Times, serif;\">")
+				w.WriteHTML("<")
+				w.WriteHTML(tag)
+				w.WriteHTML(" style=\"font-style: italic;font-family: 'Times New Roman', Times, serif;\">")
 				inMath = true
 			}
 		} else {
@@ -368,20 +369,20 @@ func parseSupSub(text string, tag string) string {
 				} else if r == '^' && i+1 < len(text) && text[i+1] == '{' {
 					mode = superscriptFirst
 				} else {
-					w.WriteRune(r)
+					w.Write(string(r))
 				}
 			case subscriptFirst:
 				mode = subscript
 			case subscript:
 				if r == '}' {
 					mode = normal
-					w.WriteString("<")
-					w.WriteString(tag)
-					w.WriteString(" style=\"font-size:70%;baseline-shift:sub\">")
-					w.WriteString(arg)
-					w.WriteString("</")
-					w.WriteString(tag)
-					w.WriteString(">")
+					w.WriteHTML("<")
+					w.WriteHTML(tag)
+					w.WriteHTML(" style=\"font-size:70%;baseline-shift:sub\">")
+					w.Write(arg)
+					w.WriteHTML("</")
+					w.WriteHTML(tag)
+					w.WriteHTML(">")
 					arg = ""
 				} else {
 					arg += string(r)
@@ -391,13 +392,13 @@ func parseSupSub(text string, tag string) string {
 			case superscript:
 				if r == '}' {
 					mode = normal
-					w.WriteString("<")
-					w.WriteString(tag)
-					w.WriteString(" style=\"font-size:70%;baseline-shift:super\">")
-					w.WriteString(arg)
-					w.WriteString("</")
-					w.WriteString(tag)
-					w.WriteString(">")
+					w.WriteHTML("<")
+					w.WriteHTML(tag)
+					w.WriteHTML(" style=\"font-size:70%;baseline-shift:super\">")
+					w.Write(arg)
+					w.WriteHTML("</")
+					w.WriteHTML(tag)
+					w.WriteHTML(">")
 					arg = ""
 				} else {
 					arg += string(r)
@@ -406,15 +407,13 @@ func parseSupSub(text string, tag string) string {
 		}
 	}
 	if (mode == subscript || mode == superscript) && len(arg) > 0 {
-		w.WriteString(arg)
+		w.Write(arg)
 	}
 	if inMath {
-		w.WriteString("</")
-		w.WriteString(tag)
-		w.WriteString(">")
+		w.WriteHTML("</")
+		w.WriteHTML(tag)
+		w.WriteHTML(">")
 	}
-
-	return w.String()
 }
 
 func (s *SVG) Context() *Context {
