@@ -337,7 +337,7 @@ func ParseSupSub(text string) template.HTML {
 	return template.HTML(w.String())
 }
 
-func parseSupSub(w *xmlWriter.XMLWriter, text string, tag template.HTML) {
+func parseSupSub(w *xmlWriter.XMLWriter, text string, tag string) {
 	const (
 		normal = iota
 		superscriptFirst
@@ -352,13 +352,10 @@ func parseSupSub(w *xmlWriter.XMLWriter, text string, tag template.HTML) {
 		if r == '$' {
 			if inMath {
 				inMath = false
-				w.WriteHTML("</")
-				w.WriteHTML(tag)
-				w.WriteHTML(">")
+				w.CloseInLine()
 			} else {
-				w.WriteHTML("<")
-				w.WriteHTML(tag)
-				w.WriteHTML(" style=\"font-style: italic;font-family: 'Times New Roman', Times, serif;\">")
+				w.OpenInLine(tag)
+				w.Attr("style", "font-style: italic;font-family: 'Times New Roman', Times, serif;")
 				inMath = true
 			}
 		} else {
@@ -376,13 +373,10 @@ func parseSupSub(w *xmlWriter.XMLWriter, text string, tag template.HTML) {
 			case subscript:
 				if r == '}' {
 					mode = normal
-					w.WriteHTML("<")
-					w.WriteHTML(tag)
-					w.WriteHTML(" style=\"font-size:70%;baseline-shift:sub\">")
+					w.OpenInLine(tag)
+					w.Attr("style", "font-size:70%;baseline-shift:sub")
 					w.Write(arg)
-					w.WriteHTML("</")
-					w.WriteHTML(tag)
-					w.WriteHTML(">")
+					w.CloseInLine()
 					arg = ""
 				} else {
 					arg += string(r)
@@ -392,13 +386,10 @@ func parseSupSub(w *xmlWriter.XMLWriter, text string, tag template.HTML) {
 			case superscript:
 				if r == '}' {
 					mode = normal
-					w.WriteHTML("<")
-					w.WriteHTML(tag)
-					w.WriteHTML(" style=\"font-size:70%;baseline-shift:super\">")
+					w.OpenInLine(tag)
+					w.Attr("style", "font-size:70%;baseline-shift:super")
 					w.Write(arg)
-					w.WriteHTML("</")
-					w.WriteHTML(tag)
-					w.WriteHTML(">")
+					w.CloseInLine()
 					arg = ""
 				} else {
 					arg += string(r)
@@ -410,9 +401,7 @@ func parseSupSub(w *xmlWriter.XMLWriter, text string, tag template.HTML) {
 		w.Write(arg)
 	}
 	if inMath {
-		w.WriteHTML("</")
-		w.WriteHTML(tag)
-		w.WriteHTML(">")
+		w.CloseInLine()
 	}
 }
 
