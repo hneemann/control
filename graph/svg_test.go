@@ -2,6 +2,7 @@ package graph
 
 import (
 	"github.com/stretchr/testify/assert"
+	"html/template"
 	"testing"
 )
 
@@ -9,7 +10,7 @@ func Test_parseSupSub(t *testing.T) {
 	tests := []struct {
 		name     string
 		text     string
-		expected string
+		expected template.HTML
 	}{
 		{name: "simple", text: "Hello World", expected: "Hello World"},
 		{name: "sub1", text: "G_{0}", expected: "G<span style=\"font-size:70%;baseline-shift:sub\">0</span>"},
