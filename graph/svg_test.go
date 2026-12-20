@@ -23,6 +23,8 @@ func Test_parseSupSub(t *testing.T) {
 		{name: "subErr", text: "G_{min", expected: "Gmin"},
 		{name: "supErr", text: "G^{min", expected: "Gmin"},
 
+		{name: "supErr", text: "$x", expected: "<span style=\"font-style: italic;font-family: 'Times New Roman', Times, serif;\">x</span>"},
+
 		{name: "LaTeX", text: "Test: G^{0}", expected: "Test: G<span style=\"font-size:70%;baseline-shift:super\">0</span>"},
 		{name: "LaTeX2", text: "Test: $G$", expected: "Test: <span style=\"font-style: italic;font-family: 'Times New Roman', Times, serif;\">G</span>"},
 		{name: "LaTeX2", text: "Test: $G<1$", expected: "Test: <span style=\"font-style: italic;font-family: 'Times New Roman', Times, serif;\">G&lt;1</span>"},
