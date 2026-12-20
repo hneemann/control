@@ -77,12 +77,13 @@ the browser. The APP can therefore be operated as a static WEB page.
 
 # Limits #
 
-The roots of the polynomials are determined using Newton's method, which is only 
-suitable for polynomials with a small number of roots.
+The roots of the polynomials are determined using Newton's method, followed by a 
+deflation of the polynomial. This is a simple method, but it's faster than 
+Durand-Kerner or Aberth-Ehrlich if the order of the polynomial is small.
 
 The simulation of linear systems is for now done by using the Euler method, with a 
-fixed number of steps which is good enough for most simple cases, but not 
-sufficient for simulating more complex systems.
+fixed number of steps which is good enough for most simple cases, but may not 
+be sufficient for simulating more complex systems.
 
 # Examples #
 
