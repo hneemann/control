@@ -1,25 +1,34 @@
 # control #
 
-Is a simple tool for teaching the basics of classic control theory.
-It is a WEB-Server intended to be used by students to create Nyquist plots, 
-Bode plots and root locus analysis plots (Evans plots). It is possible 
-to simulate linear and nonlinear systems and to create a step response plot. 
-It is also possible to calculate the response of a system to an arbitrary 
-input signal.
+This is a simple tool for teaching the basics of classic control theory,
+but can also be used for more general calculations and creating basic charts.
+You can use it as an advanced pocket calculator, which lives in your browser.
+
+Essentially, it came about because I was unhappy with having to force students 
+to install tools like MATLAB or Scilab on their laptops. Furthermore, in my experience, 
+Scilab isn't particularly stable (though that could also be my fault).
+
+This is a web service designed primarily to enable students to create most of the 
+diagrams required in a course on control engineering. It is possible to
+create Nyquist plots, Bode plots and root locus analysis plots (Evans plots).
+It is also possible to calculate the response of linear and nonlinear systems for 
+arbitrary input signals. 
 It works on Android and iOS tablets, Windows, Linux and MacOS.
-Although it is possible to run it on a smartphone, it is not a good 
-platform because the screen is too small. You have to edit small scripts and 
-therefore a physical keyboard is recommended.
-There is a [static web page](https://hneemann.github.io/control/) 
-that can be used. But that static page does not allow storing scripts on 
-the server. 
-If the application is operated with a backend, there are the functions 
-`Save`, `Save as` and `Open` to store scripts.
+Although the app can run on a smartphone, it is not a suitable platform because 
+the screen is too small.
+Since you'll be editing short scripts, a physical keyboard is recommended.
+
+There is a [static website](https://hneemann.github.io/control/) that can be used to test the app. However, 
+on this static page, it is not possible to store scripts on the server. If this 
+application is to be used in a class, it is easiest for students if the service 
+is hosted on a server within the university network. Since all calculations take 
+place in the browser, only a low-spec server is required. 
+An OIDC login is implemented which makes authentication and authorization easier.
 
 # Usage #
 
 Go to this [page](https://hneemann.github.io/control/), click the help 
-icon <img src="/server/assets/help.svg" width="15"> and choose one of the examples
+icon <img src="/server/assets/help.svg" width="15"> and choose one of the examples.
 
 # Running Locally #
 
@@ -35,6 +44,14 @@ After starting the application, you can open a browser and go to
 http://localhost:8080
 ```
 Now you can create a new user and your own scripts and store them on your local machine.
+
+If you want to perform the calculations in the browser you have to omit the `-onServer` option. 
+In this case, the scripts are not executed on the server, but in the browser instead.
+To make this possible the app needs to be compiled to WEB-Assembly. 
+To do this, you have to go to the folder `server/wasm` and run the command:
+```
+./build.sh
+```
 
 # Implementation #
 
@@ -128,7 +145,7 @@ plot(
 
 ## Solid of Revolution ##
 
-This example shows, how to plot a solid of revolution.
+Also 3d plots are possible. This example shows, how to plot a solid of revolution.
 
 <!-- if modified, also modify the test in polynomial/parser_test.go -->
 ```
