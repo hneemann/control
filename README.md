@@ -23,7 +23,7 @@ icon <img src="/server/assets/help.svg" width="15"> and choose one of the exampl
 
 # Running Locally #
 
-If you want to run the application on your local machine, you need to install Go. 
+If you want to run the application on your local machine, you need to install [Go](https://go.dev/). 
 Then you can clone the repository and run the following command.
 ```
 go run . -onServer -folder=data
