@@ -259,7 +259,7 @@ var unicodeMap = map[rune]string{
 	'β': `\beta`,
 	'γ': `\gamma`,
 	'δ': `\delta`,
-	'ε': `\epsilon`,
+	'ε': `\varepsilon`,
 	'ζ': `\zeta`,
 	'η': `\eta`,
 	'θ': `\theta`,
@@ -331,10 +331,10 @@ func unicodeToLaTeX(text string) string {
 // - G^{0} -> G<tspan style="font-size:70%;baseline-shift:super">0</tspan>
 // If the text contains the LaTeX math mode character '$', a Times New Roman
 // font with italic font style is used.
-func ParseSupSub(text string) string {
+func ParseSupSub(text string) template.HTML {
 	w := xmlWriter.New()
 	parseSupSub(w, text, "span")
-	return w.String()
+	return template.HTML(w.String())
 }
 
 func parseSupSub(w *xmlWriter.XMLWriter, text string, tag template.HTML) {
