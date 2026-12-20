@@ -1,6 +1,7 @@
 package polynomial
 
 import (
+	"github.com/hneemann/control/graph"
 	"github.com/hneemann/control/graph/grParser"
 	"github.com/hneemann/parser2/funcGen"
 	"github.com/hneemann/parser2/value"
@@ -298,6 +299,20 @@ plot(
   (Ti->(pid(0.1,Ti)*G).loop()).rootLocus(0.1, 10, "T_{I}"),
 ).legendPos(-2.7,-1.4)
 `, file: "rootLocus.svg"},
+		// If modified, also modify the README.md
+		{name: "solidOfRevolutionExample", exp: `
+func sor(r, phi)
+  vec(r*cos(phi), r*sin(phi), r^2);
+
+plot3d(
+  sor.solid3d()
+     .uBounds(0, 3)
+     .vBounds(0, 2*pi)
+     .color(black.fill(red.darker(50)), red)
+).xBounds(-4.5, 4.5)
+ .yBounds(-4.5, 4.5)
+ .zBounds( 0  , 9  )
+`, file: "sor.svg"},
 	}
 	for _, test := range tests {
 		test := test
@@ -309,11 +324,14 @@ plot(
 				res, err := fu(funcGen.NewEmptyStack[value.Value]())
 				assert.NoError(t, err, test.exp)
 
-				chart, ok := res.(grParser.ChartValue)
+				image, ok := res.(grParser.ToImageInterface)
 				assert.True(t, ok, "expected chart value for expression: %s", test.exp)
 
-				xml := xmlWriter.New().PrettyPrint()
-				err = chart.ToHtml(funcGen.NewEmptyStack[value.Value](), xml)
+				xml := xmlWriter.New()
+				svg := graph.NewSVG(&graph.DefaultContext, xml)
+				err = image.ToImage().DrawTo(svg)
+				assert.NoError(t, err, test.exp)
+				err = svg.Close()
 				assert.NoError(t, err, test.exp)
 
 				if test.file != "" {

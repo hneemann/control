@@ -21,6 +21,21 @@ If the application is operated with a backend, there are the functions
 Go to this [page](https://hneemann.github.io/control/), click the help 
 icon <img src="/server/assets/help.svg" width="15"> and choose one of the examples
 
+# Running Locally #
+
+If you want to run the application on your local machine, you need to install Go. 
+Then you can clone the repository and run the following command.
+```
+go run . -onServer -folder=data
+```
+Replace `data` with the full path to a folder where you want to store your scripts.
+
+After starting the application, you can open a browser and go to
+```
+http://localhost:8080
+```
+Now you can create a new user and your own scripts and store them on your local machine.
+
 # Implementation #
 
 The engine is based on this [parser](https://github.com/hneemann/parser2).
@@ -110,3 +125,24 @@ plot(
 ```
 
 ![Root Locus](/rootLocus.svg)
+
+## Solid of Revolution ##
+
+This example shows, how to plot a solid of revolution.
+
+<!-- if modified, also modify the test in polynomial/parser_test.go -->
+```
+func sor(r, phi)
+  vec(r*cos(phi), r*sin(phi), r^2);
+
+plot3d(
+  sor.solid3d()
+     .uBounds(0, 3)
+     .vBounds(0, 2*pi)
+     .color(black.fill(red.darker(50)), red)
+).xBounds(-4.5, 4.5)
+ .yBounds(-4.5, 4.5)
+ .zBounds( 0  , 9  )
+```
+
+![Solid of Revolution](/rot.svg)
