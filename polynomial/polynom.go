@@ -530,14 +530,14 @@ func (p Polynomial) rootsAberth() (Roots, error) {
 	z := make([]complex128, n)
 
 	for i := 0; i < n; i++ {
-		angle := 2 * math.Pi * (float64(i) + 0.25) / float64(n)
+		angle := 2 * math.Pi * (float64(i) + 0.25) / float64(n+2) // breaking symmetry to avoid convergence issues
 		z[i] = complex(-p[n]/float64(n)+maxR*math.Cos(angle)/2, maxR*math.Sin(angle)/2)
 	}
 
 	d := p.Derivative()
 	w := make([]complex128, n)
 
-	for range 30 {
+	for range 100 {
 		for i := 0; i < n; i++ {
 			fa := p.EvalCplx(z[i]) / d.EvalCplx(z[i])
 			m := complex(0, 0)
