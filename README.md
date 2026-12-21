@@ -9,7 +9,7 @@ to install tools like MATLAB or Scilab on their laptops. Furthermore, in my expe
 Scilab isn't particularly stable (though that could also be my fault).
 
 This is a web service designed primarily to enable students to create most of the 
-diagrams required in a course on control engineering. It is possible to
+diagrams required in a course on control theory. It is possible to
 create Nyquist plots, Bode plots and root locus analysis plots (Evans plots).
 It is also possible to calculate the response of linear and nonlinear systems for 
 arbitrary input signals. 
@@ -32,14 +32,15 @@ icon <img src="/server/assets/help.svg" width="15"> and choose one of the exampl
 
 # Running Locally #
 
-If you want to run the application on your local machine, you need to install [Go](https://go.dev/). 
+If you want to run the application on your local machine, you need to install 
+[Go](https://go.dev/). 
 Then you can clone the repository and run the following command.
 ```
 go run . -onServer -folder=data
 ```
 Replace `data` with the full path to a folder where you want to store your scripts.
 
-After starting the application, you can open a browser and go to
+After starting the server, you can open a browser and go to
 ```
 http://localhost:8080
 ```
@@ -71,8 +72,8 @@ value and are displayed as SVG. They are also additional first-class types
 that can be contained in lists, for example, if several graphics are to be 
 output.
 
-The parser is compiled to WEB-Assembly and runs in the browser. 
-The script, which serves as input for the parser, does not leave 
+It is possible to compile the parser to WEB-Assembly and run it in the browser. 
+In this case, the script, which serves as input for the parser, does not leave 
 the browser. The APP can therefore be operated as a static WEB page.
 
 # Limits #
