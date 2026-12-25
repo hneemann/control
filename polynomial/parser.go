@@ -359,7 +359,7 @@ func linMethods() value.MethodMap {
 			return nil, fmt.Errorf("evans requires a float")
 		}).SetMethodDescription("kMin", "kMax", "Creates an evans chart content. This is the root locus curve "+
 			"which shows the location of the poles of the closed loop of a linear system with the gain k of the "+
-			"open chain as its parameter. If only one argument is given, "+
+			"open loop as its parameter. If only one argument is given, "+
 			"this argument is used as kMax and kMin is set to 0.").VarArgsMethod(1, 2),
 		"nyquist": value.MethodAtType(4, func(lin *Linear, st funcGen.Stack[value.Value]) (value.Value, error) {
 			neg, ok := st.GetOptional(1, value.Bool(false)).(value.Bool)

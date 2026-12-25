@@ -46,13 +46,20 @@ http://localhost:8080
 ```
 Now you can create a new user and your own scripts and store them on your local machine.
 
-If you want to perform the calculations in the browser you have to omit the `-onServer` option. 
+If you want to execute the calculations in the browser you have to omit the `-onServer` option. 
 In this case, the scripts are not executed on the server, but in the browser instead.
 To make this possible the app needs to be compiled to WEB-Assembly. 
 To do this, you have to go to the folder `server/wasm` and run the command:
 ```
 ./build.sh
 ```
+Although the calculations can be performed in the browser, this is not recommended if 
+you run the server on your own machine. Running them on the server allows for 
+multi-core processing, which significantly increases the speed of certain calculations. 
+This is not yet possible 
+in the browser because WebAssembly currently lacks multi-threading support.
+Only if there are multiple users using the server at the same time, it is recommended 
+to run the calculations in the browser, because this distributes the load.
 
 # Implementation #
 
