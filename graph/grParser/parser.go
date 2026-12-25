@@ -466,7 +466,11 @@ func createStyleMethods() value.MethodMap {
 			case 1:
 				dash = []float64{5, 5}
 			case 2:
-				return nil, fmt.Errorf("dash requires at least two float values or no values for the default dash pattern")
+				if f, ok := stack.Get(1).ToFloat(); ok {
+					dash = []float64{f, f}
+				} else {
+					return nil, fmt.Errorf("dash requires a number")
+				}
 			default:
 				n := stack.Size()
 				dash = make([]float64, n-1)
