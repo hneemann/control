@@ -971,7 +971,9 @@ func nonLinMethods() value.MethodMap {
 			"graphical representation but requires significantly less memory. "+
 			"By default, around 1000 points are exported. "+
 			"The return value is a map of output signals, where each signal is a list of points. "+
-			"The Euler method is used to solve the differential equations. This method is sufficient for most simple cases, but it is not well suited for more complex systems.").VarArgsMethod(1, 3),
+			"The Euler method is used to solve the differential equations. This method is sufficient for most simple cases, "+
+			"but it is not well-suited when the system is very stiff (when the ratio of the largest to the smallest time "+
+			"constant is very large).").VarArgsMethod(1, 3),
 	}
 }
 
