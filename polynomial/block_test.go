@@ -1,27 +1,30 @@
 package polynomial
 
 import (
+	"iter"
+	"testing"
+
 	"github.com/hneemann/control/graph"
 	"github.com/hneemann/parser2/funcGen"
 	"github.com/hneemann/parser2/value"
 	"github.com/hneemann/parser2/value/export/xmlWriter"
 	"github.com/stretchr/testify/assert"
-	"testing"
 )
 
 func TestSimple(t *testing.T) {
 
-	s := NewNonLinearSystem().
-		AddBlock([]string{}, []string{"w"}, Const(1)).
-		AddBlock([]string{"ul"}, []string{"y"}, BlockLinear(&Linear{
-			Numerator:   Polynomial{70},
-			Denominator: NewRoots(complex(-1, 0), complex(-2, 0), complex(-2.5, 0)).Polynomial(),
-		})).
-		AddBlock([]string{"e"}, []string{"u"}, BlockLinear(Must(PID(0.3, 1.14, 0.77, 0.05)))).
-		AddBlock([]string{"w", "y"}, []string{"e"}, Sub()).
-		AddBlock([]string{"u"}, []string{"ul"}, Limit(0, 0.8))
-
-	err := s.initialize()
+	s, err := NewNonLinearSystem(
+		[]SystemBlock{
+			{[]string{}, []string{"w"}, Const(1)},
+			{[]string{"ul"}, []string{"y"}, BlockLinear(&Linear{
+				Numerator:   Polynomial{70},
+				Denominator: NewRoots(complex(-1, 0), complex(-2, 0), complex(-2.5, 0)).Polynomial(),
+			})},
+			{[]string{"e"}, []string{"u"}, BlockLinear(Must(PID(0.3, 1.14, 0.77, 0.05)))},
+			{[]string{"w", "y"}, []string{"e"}, Sub()},
+			{[]string{"u"}, []string{"ul"}, Limit(0, 0.8)},
+		},
+	)
 	assert.NoError(t, err)
 
 	data, err := s.run(100, 0, 0)
@@ -39,11 +42,9 @@ func TestSimple(t *testing.T) {
 		n++
 	}
 
-	assert.NoError(t, err)
 	svg := graph.NewSVG(&graph.DefaultContext, xmlWriter.New())
 	assert.NoError(t, p.DrawTo(svg))
 	assert.NoError(t, svg.Close())
-
 }
 
 func TestIntegration(t *testing.T) {
@@ -130,6 +131,148 @@ maxError`, expected: 0, limit: 1e-5},
 				fl, ok := res.ToFloat()
 				assert.True(t, ok, test.code)
 				assert.InDelta(t, test.expected, fl, test.limit, test.code)
+			}
+		})
+	}
+}
+
+func Permutations[T any](input []T) iter.Seq[[]T] {
+	return func(yield func([]T) bool) {
+		// Arbeitskopie erstellen, damit das Original unberührt bleibt
+		arr := make([]T, len(input))
+		copy(arr, input)
+
+		var backtrack func(index int) bool
+		backtrack = func(index int) bool {
+			if index == len(arr) {
+				// Kopie der aktuellen Permutation für den Aufrufer erstellen
+				perm := make([]T, len(arr))
+				copy(perm, arr)
+
+				// yield gibt das Element an die Schleife zurück.
+				// Wenn yield false liefert, bricht der Aufrufer die Schleife ab.
+				return yield(perm)
+			}
+
+			for i := index; i < len(arr); i++ {
+				arr[index], arr[i] = arr[i], arr[index]
+				if !backtrack(index + 1) {
+					return false
+				}
+				arr[index], arr[i] = arr[i], arr[index] // Backtracking
+			}
+			return true
+		}
+
+		backtrack(0)
+	}
+}
+
+func Test_orderBlocks(t *testing.T) {
+	tests := []struct {
+		name   string
+		blocks []SystemBlock
+		want   [][]string
+	}{
+		{"simple", []SystemBlock{
+			{inputs: []string{}, outputs: []string{"w"}, factory: BlockFactory{name: "W"}},
+			{inputs: []string{"w", "y"}, outputs: []string{"e"}, factory: BlockFactory{name: "sub"}},
+			{inputs: []string{"e"}, outputs: []string{"u"}, factory: BlockFactory{name: "K"}},
+			{inputs: []string{"u"}, outputs: []string{"y"}, factory: BlockFactory{name: "G"}},
+		}, [][]string{{"W", "sub", "K", "G"}}},
+		{"simple D", []SystemBlock{
+			{inputs: []string{}, outputs: []string{"w"}, factory: BlockFactory{name: "W"}},
+			{inputs: []string{}, outputs: []string{"d"}, factory: BlockFactory{name: "D"}},
+			{inputs: []string{"w", "y"}, outputs: []string{"e"}, factory: BlockFactory{name: "sub"}},
+			{inputs: []string{"e"}, outputs: []string{"u"}, factory: BlockFactory{name: "K"}},
+			{inputs: []string{"u", "d"}, outputs: []string{"y"}, factory: BlockFactory{name: "G"}},
+		}, [][]string{{"W", "D", "sub", "K", "G"}, {"D", "W", "G", "sub", "K"}}},
+		{"simple split", []SystemBlock{
+			{inputs: []string{}, outputs: []string{"a"}, factory: BlockFactory{name: "A"}},
+			{inputs: []string{}, outputs: []string{"b"}, factory: BlockFactory{name: "B"}},
+			{inputs: []string{"b"}, outputs: []string{"c"}, factory: BlockFactory{name: "B->C"}},
+			{inputs: []string{"a", "c"}, outputs: []string{"y"}, factory: BlockFactory{name: "(A,C)->Y"}},
+		}, [][]string{{"A", "B", "B->C", "(A,C)->Y"}, {"B", "A", "B->C", "(A,C)->Y"}, {"B", "B->C", "A", "(A,C)->Y"}}},
+		{"wien", []SystemBlock{
+			{inputs: []string{}, outputs: []string{"w"}, factory: BlockFactory{name: "W"}},
+			{inputs: []string{"w", "a"}, outputs: []string{"e"}, factory: BlockFactory{name: "sub"}},
+			{inputs: []string{"e"}, outputs: []string{"u"}, factory: BlockFactory{name: "K"}},
+			{inputs: []string{"y"}, outputs: []string{"f"}, factory: BlockFactory{name: "Wien"}},
+			{inputs: []string{"f", "u"}, outputs: []string{"y"}, factory: BlockFactory{name: "mul"}},
+			{inputs: []string{"y"}, outputs: []string{"a"}, factory: BlockFactory{name: "Ampl"}},
+		}, [][]string{{"W", "sub", "K", "mul", "Wien", "Ampl"}, {"W", "sub", "K", "mul", "Ampl", "Wien"}}},
+		{"PT2", []SystemBlock{
+			{inputs: []string{}, outputs: []string{"u"}, factory: BlockFactory{name: "in"}},
+			{inputs: []string{"yp", "y", "u"}, outputs: []string{"ypp"}, factory: BlockFactory{name: "sub"}},
+			{inputs: []string{"ypp"}, outputs: []string{"yp"}, factory: BlockFactory{name: "int1"}},
+			{inputs: []string{"yp"}, outputs: []string{"y"}, factory: BlockFactory{name: "int2"}},
+		}, [][]string{{"in", "sub", "int1", "int2"}}},
+		{"Test-Y", []SystemBlock{
+			{inputs: []string{}, outputs: []string{"a1"}, factory: BlockFactory{name: "A1"}},
+			{inputs: []string{"a1"}, outputs: []string{"b1"}, factory: BlockFactory{name: "B1"}},
+			{inputs: []string{}, outputs: []string{"a2"}, factory: BlockFactory{name: "A2"}},
+			{inputs: []string{"a2"}, outputs: []string{"b2"}, factory: BlockFactory{name: "B2"}},
+			{inputs: []string{"b1", "b2"}, outputs: []string{"y"}, factory: BlockFactory{name: "sum"}},
+		}, [][]string{
+			{"A1", "A2", "B1", "B2", "sum"},
+			{"A1", "A2", "B2", "B1", "sum"},
+			{"A2", "A1", "B1", "B2", "sum"},
+			{"A2", "A1", "B2", "B1", "sum"},
+		}},
+		{"Test-Yf", []SystemBlock{
+			{inputs: []string{}, outputs: []string{"a1"}, factory: BlockFactory{name: "A1"}},
+			{inputs: []string{"a1"}, outputs: []string{"b1"}, factory: BlockFactory{name: "B1"}},
+			{inputs: []string{}, outputs: []string{"a2"}, factory: BlockFactory{name: "A2"}},
+			{inputs: []string{"a2"}, outputs: []string{"b2"}, factory: BlockFactory{name: "B2"}},
+			{inputs: []string{"b2", "y"}, outputs: []string{"c2"}, factory: BlockFactory{name: "sum"}},
+			{inputs: []string{"b1", "c2"}, outputs: []string{"y"}, factory: BlockFactory{name: "sum2"}},
+		}, [][]string{
+			{"A1", "A2", "B1", "B2", "sum2", "sum"},
+			{"A1", "A2", "B2", "B1", "sum2", "sum"},
+			{"A2", "A1", "B1", "B2", "sum", "sum2"},
+			{"A2", "A1", "B2", "B1", "sum", "sum2"},
+		}},
+		{"noInput", []SystemBlock{
+			{inputs: []string{"a"}, outputs: []string{"b"}, factory: BlockFactory{name: "AB"}},
+			{inputs: []string{"b"}, outputs: []string{"c"}, factory: BlockFactory{name: "BC"}},
+			{inputs: []string{"c"}, outputs: []string{"d"}, factory: BlockFactory{name: "CD"}},
+			{inputs: []string{"d"}, outputs: []string{"a"}, factory: BlockFactory{name: "DA"}},
+		}, [][]string{
+			{"AB", "BC", "CD", "DA"},
+			{"DA", "AB", "BC", "CD"},
+			{"CD", "DA", "AB", "BC"},
+			{"BC", "CD", "DA", "AB"},
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for perm := range Permutations(tt.blocks) {
+				blocks := orderBlocks(perm)
+				got := make([]string, len(blocks))
+				for i, b := range blocks {
+					got[i] = b.factory.name
+				}
+				// Check if the order of blocks is valid according to the inputs and outputs
+				allowed := false
+				for _, validOrder := range tt.want {
+					if len(validOrder) != len(got) {
+						continue
+					}
+					match := true
+					for i := range validOrder {
+						if validOrder[i] != got[i] {
+							match = false
+							break
+						}
+					}
+					if match {
+						allowed = true
+						break
+					}
+				}
+				if !allowed {
+					t.Errorf("orderBlocks(%v) = %v, want one of %v", perm, got, tt.want)
+				}
 			}
 		})
 	}

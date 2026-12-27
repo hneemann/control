@@ -2,10 +2,12 @@ package polynomial
 
 import (
 	"fmt"
-	"github.com/hneemann/parser2/funcGen"
-	"github.com/hneemann/parser2/value"
+	"sort"
 	"strings"
 	"unicode"
+
+	"github.com/hneemann/parser2/funcGen"
+	"github.com/hneemann/parser2/value"
 )
 
 type BlockFactory struct {
@@ -374,9 +376,9 @@ func BlockLinear(lin *Linear) BlockFactory {
 }
 
 type SystemBlock struct {
-	factory BlockFactory
 	inputs  []string
 	outputs []string
+	factory BlockFactory
 }
 
 func (b SystemBlock) String() string {
@@ -384,24 +386,9 @@ func (b SystemBlock) String() string {
 }
 
 type NonLinearSystem struct {
-	blocks    []SystemBlock
-	signals   []string
-	next      []BlockNextFunc
-	values    []float64
-	newValues []float64
-}
-
-func (s *NonLinearSystem) AddBlock(inputs []string, outputs []string, factory BlockFactory) *NonLinearSystem {
-	s.blocks = append(s.blocks, SystemBlock{
-		factory: factory,
-		inputs:  inputs,
-		outputs: outputs,
-	})
-	return s
-}
-
-func NewNonLinearSystem() *NonLinearSystem {
-	return &NonLinearSystem{}
+	signals []string
+	next    []BlockNextFunc
+	values  []float64
 }
 
 func createSignals(blocks []SystemBlock) ([]string, map[string]int, error) {
@@ -441,37 +428,36 @@ func createSignals(blocks []SystemBlock) ([]string, map[string]int, error) {
 	return signals, signalIndexMap, nil
 }
 
-func (s *NonLinearSystem) initialize() error {
-	signals, signalIndexMap, err := createSignals(s.blocks)
+func NewNonLinearSystem(blocks []SystemBlock) (*NonLinearSystem, error) {
+	blocks = orderBlocks(blocks)
+	signals, signalIndexMap, err := createSignals(blocks)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	var next []BlockNextFunc
 	var values = make([]float64, len(signals))
-	var newValues = make([]float64, len(signals))
-	for _, block := range s.blocks {
+	for _, block := range blocks {
 		in := make([]*float64, block.factory.inputs)
 		for i, input := range block.inputs {
 			in[i] = &values[signalIndexMap[input]]
 		}
 		out := make([]*float64, block.factory.outputs)
 		for i, output := range block.outputs {
-			out[i] = &newValues[signalIndexMap[output]]
+			out[i] = &values[signalIndexMap[output]]
 		}
 		nextFunc, err := block.factory.creator(in, out)
 		if err != nil {
-			return fmt.Errorf("error creating block '%v': %w", block, err)
+			return nil, fmt.Errorf("error creating block '%v': %w", block, err)
 		}
 		next = append(next, nextFunc)
 	}
 
-	s.signals = signals
-	s.next = next
-	s.values = values
-	s.newValues = newValues
-
-	return nil
+	return &NonLinearSystem{
+		signals: signals,
+		next:    next,
+		values:  values,
+	}, nil
 }
 
 func (s *NonLinearSystem) run(tMax, dt float64, pointsExported int) (*dataSet, error) {
@@ -516,13 +502,11 @@ func (s *NonLinearSystem) run(tMax, dt float64, pointsExported int) (*dataSet, e
 		counter--
 
 		for i, next := range s.next {
-			var err error
-			err = next(t, dt)
+			err := next(t, dt)
 			if err != nil {
 				return nil, fmt.Errorf("error in block %d: %w", i+1, err)
 			}
 		}
-		copy(s.values, s.newValues)
 		t += dt
 	}
 
@@ -661,10 +645,22 @@ func (s NonLinDescription) GetType() value.Type {
 	return NonLinearValueType
 }
 
-func (s *NonLinDescription) add(sb SystemBlock) NonLinDescription {
-	blocks := append(s.blocks, sb)
+func (s *NonLinDescription) add(in, out []string, bf BlockFactory) (NonLinDescription, error) {
+	if len(in) != bf.inputs {
+		return NonLinDescription{}, fmt.Errorf("invalid number of inputs for block '%s': expected %d, got %d", bf.name, bf.inputs, len(in))
+	}
+	if len(out) != bf.outputs {
+		return NonLinDescription{}, fmt.Errorf("invalid number of outputs for block '%s': expected %d, got %d", bf.name, bf.outputs, len(out))
+	}
+
+	block := SystemBlock{
+		inputs:  in,
+		outputs: out,
+		factory: bf,
+	}
+	blocks := append(s.blocks, block)
 	s.blocks = s.blocks[0:len(s.blocks):len(s.blocks)]
-	return NonLinDescription{outSignalNames: s.outSignalNames, blocks: blocks}
+	return NonLinDescription{outSignalNames: s.outSignalNames, blocks: blocks}, nil
 }
 
 func (s NonLinDescription) ToBlockFactory() (BlockFactory, error) {
@@ -720,23 +716,20 @@ func (s NonLinDescription) ToBlockFactory() (BlockFactory, error) {
 					blocks = append(blocks, b)
 				}
 			}
-			nls := NonLinearSystem{blocks: blocks}
-			err := nls.initialize()
+			nls, err := NewNonLinearSystem(blocks)
 			if err != nil {
 				return nil, fmt.Errorf("error initializing nested non linear system: %w", err)
 			}
 			return func(t, dt float64) error {
 				for _, next := range nls.next {
-					var err error
-					err = next(t, dt)
+					err := next(t, dt)
 					if err != nil {
 						return fmt.Errorf("error in inner system evaluation: %w", err)
 					}
 				}
 				for i, outNum := range outIndex {
-					*out[i] = nls.newValues[outNum]
+					*out[i] = nls.values[outNum]
 				}
-				copy(nls.values, nls.newValues)
 				return nil
 			}, nil
 		},
@@ -763,11 +756,7 @@ func nonLinMethods() value.MethodMap {
 				}
 			}
 			if out, err := checkIdent(st.Get(oNameIndex)); err == nil {
-				return s.add(SystemBlock{
-					factory: bf,
-					inputs:  []string{},
-					outputs: []string{out},
-				}), nil
+				return s.add([]string{}, []string{out}, bf)
 			} else {
 				return nil, err
 			}
@@ -805,11 +794,7 @@ func nonLinMethods() value.MethodMap {
 			if err != nil {
 				return nil, err
 			}
-			return s.add(SystemBlock{
-				factory: bf,
-				inputs:  inList,
-				outputs: outList,
-			}), nil
+			return s.add(inList, outList, bf)
 		}).SetMethodDescription("in", "behavior", "out", "Adds a block to the system. The behavior can be a string representing a basic "+
 			"operation (\"+\", \"-\", \"*\", \"/\", \"differentiate\", \"integrate\"), a float value for a constant gain, a Linear System, or a "+
 			"function (function of input signals). "+
@@ -833,11 +818,7 @@ func nonLinMethods() value.MethodMap {
 				if err != nil {
 					return nil, err
 				}
-				return s.add(SystemBlock{
-					factory: bf,
-					inputs:  inList,
-					outputs: outList,
-				}), nil
+				return s.add(inList, outList, bf)
 			} else {
 				return nil, fmt.Errorf("operations argument must be a string of '+' and '-' characters")
 			}
@@ -857,11 +838,7 @@ func nonLinMethods() value.MethodMap {
 			if err != nil {
 				return nil, err
 			}
-			return s.add(SystemBlock{
-				factory: WeightedSum(factors),
-				inputs:  inList,
-				outputs: outList,
-			}), nil
+			return s.add(inList, outList, WeightedSum(factors))
 		}).SetMethodDescription("in", "[factor, ...]", "out", "Adds a block to the system which calculates the weighted sum of the input signals. "+
 			"Each input signal is multiplied by the corresponding factor in the list of factors, and the results are summed to produce the output signal."),
 		"integrate": value.MethodAtType(2, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
@@ -873,11 +850,7 @@ func nonLinMethods() value.MethodMap {
 			if err != nil {
 				return nil, err
 			}
-			return s.add(SystemBlock{
-				factory: Integrate(),
-				inputs:  inList,
-				outputs: outList,
-			}), nil
+			return s.add(inList, outList, Integrate())
 		}).SetMethodDescription("in", "out", "Adds an integrator block to the system."),
 		"differentiate": value.MethodAtType(2, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
 			inList, err := getSignalList(st, st.Get(1))
@@ -888,11 +861,8 @@ func nonLinMethods() value.MethodMap {
 			if err != nil {
 				return nil, err
 			}
-			return s.add(SystemBlock{
-				factory: Differentiate(),
-				inputs:  inList,
-				outputs: outList,
-			}), nil
+			return s.add(inList, outList, Differentiate())
+
 		}).SetMethodDescription("in", "out", "Adds a differentiator block to the system."),
 		"delay": value.MethodAtType(3, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
 			inList, err := getSignalList(st, st.Get(1))
@@ -905,11 +875,7 @@ func nonLinMethods() value.MethodMap {
 					return nil, err
 				}
 
-				return s.add(SystemBlock{
-					factory: Delay(delay),
-					inputs:  inList,
-					outputs: outList,
-				}), nil
+				return s.add(inList, outList, Delay(delay))
 			} else {
 				return nil, fmt.Errorf("invalid delay value %v", st.Get(2))
 			}
@@ -926,11 +892,7 @@ func nonLinMethods() value.MethodMap {
 						return nil, err
 					}
 
-					return s.add(SystemBlock{
-						factory: Limit(uMin, uMax),
-						inputs:  inList,
-						outputs: outList,
-					}), nil
+					return s.add(inList, outList, Limit(uMin, uMax))
 				} else {
 					return nil, fmt.Errorf("invalid max value %v", st.Get(3))
 				}
@@ -956,11 +918,7 @@ func nonLinMethods() value.MethodMap {
 							return nil, err
 						}
 
-						return s.add(SystemBlock{
-							factory: pid,
-							inputs:  inList,
-							outputs: outList,
-						}), nil
+						return s.add(inList, outList, pid)
 					} else {
 						return nil, fmt.Errorf("invalid Td value %v", st.Get(4))
 					}
@@ -991,8 +949,7 @@ func nonLinMethods() value.MethodMap {
 				return nil, fmt.Errorf("the third argument of simulate requires an int value")
 			}
 
-			sys := &NonLinearSystem{blocks: s.blocks}
-			err := sys.initialize()
+			sys, err := NewNonLinearSystem(s.blocks)
 			if err != nil {
 				return nil, err
 			}
@@ -1059,4 +1016,121 @@ func getSignalList(st funcGen.Stack[value.Value], v value.Value) ([]string, erro
 		return result, nil
 	}
 	return nil, fmt.Errorf("invalid signal type: %v", v)
+}
+
+// ***********************************************************************************************************************
+// Ordering of blocks is necessary to ensure that all inputs of a block are computed before the block itself is computed.
+// If a cycle is detected, a time delay is inserted. The DFS algorithm is used to order the blocks. The starting points of
+// the DFS are the blocks without inputs in the order of their declaration.
+// ***********************************************************************************************************************
+
+type treeColor int
+
+const (
+	white treeColor = iota
+	gray
+	black
+)
+
+type TreeNode struct {
+	block  *SystemBlock
+	next   []*TreeNode
+	color  treeColor
+	number int
+}
+
+func (n TreeNode) String() string {
+	return fmt.Sprintf("%s->(%v)", n.block.factory.name, n.next)
+}
+
+type CycleEdge struct {
+	from *TreeNode
+	to   *TreeNode
+}
+
+func (e CycleEdge) String() string {
+	return fmt.Sprintf("%s -> %s", e.from.block.factory.name, e.to.block.factory.name)
+}
+
+func orderBlocks(blocks []SystemBlock) []SystemBlock {
+	treeNodes := make([]*TreeNode, len(blocks))
+	// initialize tree nodes
+	for i := range blocks {
+		treeNodes[i] = &TreeNode{
+			block: &blocks[i],
+			color: white,
+		}
+	}
+	// create edges between tree nodes based on the inputs and outputs of the blocks
+	var initial []*TreeNode
+	for i := range blocks {
+		var next []*TreeNode
+		for j := range blocks {
+			for _, output := range blocks[i].outputs {
+				for _, input := range blocks[j].inputs {
+					if output == input {
+						next = append(next, treeNodes[j])
+					}
+				}
+			}
+		}
+		treeNodes[i].next = next
+
+		// collect initial nodes (nodes without inputs) for the DFS traversal
+		if len(blocks[i].inputs) == 0 {
+			initial = append(initial, treeNodes[i])
+		}
+	}
+
+	var cycleEdges []CycleEdge
+
+	// perform DFS traversal to assign numbers to the nodes and detect cycles
+	var visit func(n *TreeNode, number int) int
+	visit = func(n *TreeNode, number int) int {
+		n.color = gray
+		minNumber := number
+		for _, next := range n.next {
+			switch next.color {
+			case white:
+				num := visit(next, number+1)
+				if num < minNumber {
+					minNumber = num
+				}
+			case gray:
+				cycleEdges = append(cycleEdges, CycleEdge{from: n, to: next})
+			case black:
+				if next.number-1 < minNumber {
+					minNumber = next.number - 1
+				}
+			}
+		}
+		n.color = black
+		n.number = minNumber
+		return n.number - 1
+	}
+
+	for _, node := range initial {
+		visit(node, 0)
+	}
+
+	for _, node := range treeNodes {
+		if node.color == white {
+			visit(node, 0)
+		}
+	}
+
+	sort.Slice(treeNodes, func(i, j int) bool {
+		return treeNodes[i].number < treeNodes[j].number
+	})
+	sortedBlocks := make([]SystemBlock, len(blocks))
+
+	// How to deal with cycles?
+	// The solver handles cycles as if a memory block was added.
+	// This means that the output of the cycle is delayed by one time step.
+	// The user has no influence on where this memory block is implicitly added.
+
+	for i, node := range treeNodes {
+		sortedBlocks[i] = *node.block
+	}
+	return sortedBlocks
 }
