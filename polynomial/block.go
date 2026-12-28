@@ -158,7 +158,7 @@ func AddMultiple(n int) BlockFactory {
 			o := out[0]
 			return func(_, _ float64) error {
 				var sum float64
-				for i := 0; i < n; i++ {
+				for i := range n {
 					sum += *in[i]
 				}
 				*o = sum
@@ -322,6 +322,9 @@ func Delay(delayTime float64) BlockFactory {
 			return func(_, dt float64) error {
 				if n == 0 {
 					n = int(delayTime / dt)
+					if n < 1 {
+						return fmt.Errorf("delay time %g is too small for the given step width %g", delayTime, dt)
+					}
 					buffer = make([]float64, n)
 				}
 
@@ -801,8 +804,8 @@ func nonLinMethods() value.MethodMap {
 			"If a function is used, and no input signals are specified, the function is assumed to be a function of time. Otherwise, "+
 			"the number of input signals must match the number of arguments of the function. "+
 			"It is also possible to use a list of factors as behavior for a weighted sum of the input signals. "+
-			"In this case the number of input signals must match the number of factors in the list. "+
-			"Also a non linear system can be used as behavior. This allows a hierarchical composition of systems. "+
+			"In this case, the number of input signals must match the number of factors in the list. "+
+			"Also, a nonlinear system can be used as behavior. This allows a hierarchical composition of systems. "+
 			"The input and output signals of the block are specified by a string or a list of strings in the arguments 'in' and 'out'."),
 		"sum": value.MethodAtType(3, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
 			inList, err := getSignalList(st, st.Get(1))
@@ -879,7 +882,8 @@ func nonLinMethods() value.MethodMap {
 			} else {
 				return nil, fmt.Errorf("invalid delay value %v", st.Get(2))
 			}
-		}).SetMethodDescription("in", "delayTime", "out", "Adds a delay block to the system."),
+		}).SetMethodDescription("in", "delayTime", "out", "Adds a delay block to the system. "+
+			"The specified delay time is rounded to a multiple of the step width."),
 		"limiter": value.MethodAtType(4, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
 			inList, err := getSignalList(st, st.Get(1))
 			if err != nil {
@@ -967,10 +971,12 @@ func nonLinMethods() value.MethodMap {
 		}).SetMethodDescription("tMax", "dt", "pointsExported", "Simulates the system and returns a map of output signals. "+
 			"The first argument is the maximum simulation time, the second argument is the time step (if set to 0, the default value tMax*1e-6 is used). "+
 			"The argument pointsExported specifies how many points should be exported. The time step dt is used for the simulation itself, "+
-			"but not every point needs to be stored. For example, if only every 1000th point is stored, this is sufficient for a "+
-			"graphical representation but requires significantly less memory. "+
+			"but not every point needs to be stored. For example, if only every 1000th point is stored, this is sufficient for a graphical "+
+			"representation while requiring significantly less memory. "+
 			"By default, around 1000 points are exported. "+
 			"The return value is a map of output signals, where each signal is a list of points. "+
+			"To resolve cycles in the system, a time delay is implicitly added by following the graph starting from the inputs. "+
+			"As soon as an already visited block is reached, a time delay is added to break the cycle. "+
 			"The Euler method is used to solve the differential equations. This method is sufficient for most simple cases, "+
 			"but it is not well-suited when the system is very stiff (when the ratio of the largest to the smallest time "+
 			"constant is very large).").VarArgsMethod(1, 3),
