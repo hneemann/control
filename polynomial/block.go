@@ -252,7 +252,7 @@ func Integrate() BlockFactory {
 		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
 			a := in[0]
 			o := out[0]
-			var sum float64
+			sum := *o
 			return func(_, dt float64) error {
 				tf := sum
 				sum += *a * dt
@@ -270,11 +270,14 @@ func BlockPID(kp, Ti, Td float64) (BlockFactory, error) {
 	if Ti == 0 {
 		return BlockFactory{}, fmt.Errorf("Ti must not be zero")
 	}
+	if kp == 0 {
+		return BlockFactory{}, fmt.Errorf("kp must not be zero")
+	}
 	return BlockFactory{
 		creator: func(in []*float64, out []*float64) (BlockNextFunc, error) {
 			a := in[0]
 			o := out[0]
-			var sum float64
+			sum := *o * Ti / kp
 			var last float64
 			return func(_, dt float64) error {
 				dif := (*a - last) / dt
@@ -317,6 +320,7 @@ func Delay(delayTime float64) BlockFactory {
 			a := in[0]
 			o := out[0]
 			var buffer []float64
+			initial := *o
 			i := 0
 			n := 0
 			return func(_, dt float64) error {
@@ -326,6 +330,11 @@ func Delay(delayTime float64) BlockFactory {
 						return fmt.Errorf("delay time %g is too small for the given step width %g", delayTime, dt)
 					}
 					buffer = make([]float64, n)
+					if initial != 0 {
+						for j := range buffer {
+							buffer[j] = initial
+						}
+					}
 				}
 
 				*o = buffer[i]
@@ -431,7 +440,7 @@ func createSignals(blocks []SystemBlock) ([]string, map[string]int, error) {
 	return signals, signalIndexMap, nil
 }
 
-func NewNonLinearSystem(blocks []SystemBlock) (*NonLinearSystem, error) {
+func NewNonLinearSystem(blocks []SystemBlock, initial map[string]float64) (*NonLinearSystem, error) {
 	blocks = orderBlocks(blocks)
 	signals, signalIndexMap, err := createSignals(blocks)
 	if err != nil {
@@ -440,6 +449,15 @@ func NewNonLinearSystem(blocks []SystemBlock) (*NonLinearSystem, error) {
 
 	var next []BlockNextFunc
 	var values = make([]float64, len(signals))
+	if initial != nil {
+		for name, val := range initial {
+			if idx, ok := signalIndexMap[name]; ok {
+				values[idx] = val
+			} else {
+				return nil, fmt.Errorf("initial value for signal %s is set, but the signal is not defined in the system", name)
+			}
+		}
+	}
 	for _, block := range blocks {
 		in := make([]*float64, block.factory.inputs)
 		for i, input := range block.inputs {
@@ -614,6 +632,7 @@ func isIdent(s string) bool {
 type NonLinDescription struct {
 	blocks         []SystemBlock
 	outSignalNames []string
+	initialValues  map[string]float64
 }
 
 func (s NonLinDescription) ToList() (*value.List, bool) {
@@ -663,7 +682,7 @@ func (s *NonLinDescription) add(in, out []string, bf BlockFactory) (NonLinDescri
 	}
 	blocks := append(s.blocks, block)
 	s.blocks = s.blocks[0:len(s.blocks):len(s.blocks)]
-	return NonLinDescription{outSignalNames: s.outSignalNames, blocks: blocks}, nil
+	return NonLinDescription{outSignalNames: s.outSignalNames, blocks: blocks, initialValues: s.initialValues}, nil
 }
 
 func (s NonLinDescription) ToBlockFactory() (BlockFactory, error) {
@@ -719,7 +738,7 @@ func (s NonLinDescription) ToBlockFactory() (BlockFactory, error) {
 					blocks = append(blocks, b)
 				}
 			}
-			nls, err := NewNonLinearSystem(blocks)
+			nls, err := NewNonLinearSystem(blocks, s.initialValues)
 			if err != nil {
 				return nil, fmt.Errorf("error initializing nested non linear system: %w", err)
 			}
@@ -739,6 +758,22 @@ func (s NonLinDescription) ToBlockFactory() (BlockFactory, error) {
 		inputs:  len(systemIn),
 		outputs: len(s.outSignalNames),
 		name:    fmt.Sprintf("non linear %v->%d blocks->%v", systemIn, len(s.blocks), s.outSignalNames),
+	}, nil
+}
+
+func (s NonLinDescription) initial(name value.String, v float64) (NonLinDescription, error) {
+	if _, ok := s.initialValues[string(name)]; ok {
+		return NonLinDescription{}, fmt.Errorf("initial value for signal '%s' is already set", string(name))
+	}
+	initialValues := make(map[string]float64, len(s.initialValues)+1)
+	for k, val := range s.initialValues {
+		initialValues[k] = val
+	}
+	initialValues[string(name)] = v
+	return NonLinDescription{
+		blocks:         s.blocks,
+		outSignalNames: s.outSignalNames,
+		initialValues:  initialValues,
 	}, nil
 }
 
@@ -766,6 +801,22 @@ func nonLinMethods() value.MethodMap {
 		}).SetMethodDescription("signal", "name", "Adds a constant or a function of time as an input to the system. "+
 			"The argument 'name' gives the name of the signal and the argument 'signal' specifies the input signal itself. "+
 			"It can be a constant or a function of time. If the signal is omitted, the constant 1 is used.").VarArgsMethod(1, 2),
+		"initial": value.MethodAtType(2, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
+			if name, ok := st.Get(1).(value.String); ok {
+				if _, err := checkIdent(name); err != nil {
+					return nil, err
+				}
+
+				if value, ok := st.Get(2).ToFloat(); ok {
+					return s.initial(name, value)
+				}
+
+				return nil, fmt.Errorf("initial value must be a number")
+			}
+			return nil, fmt.Errorf("initial signal name must be a string")
+		}).SetMethodDescription("name", "value", "Sets the initial value of a signal in the system. "+
+			"This is necessary only if the system contains integrators or delays. The argument 'name' specifies the name of the signal, "+
+			"and the argument 'value' specifies the initial value of that signal."),
 		"out": value.MethodAtType(1, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
 			out, err := getSignalList(st, st.Get(1))
 			if err != nil {
@@ -781,6 +832,7 @@ func nonLinMethods() value.MethodMap {
 			return NonLinDescription{
 				blocks:         s.blocks,
 				outSignalNames: append(s.outSignalNames, out...),
+				initialValues:  s.initialValues,
 			}, nil
 		}).SetMethodDescription("name", "Sets the output signal of the system. Is necessary only if the system is used as part of an other system."),
 		"block": value.MethodAtType(3, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
@@ -953,7 +1005,7 @@ func nonLinMethods() value.MethodMap {
 				return nil, fmt.Errorf("the third argument of simulate requires an int value")
 			}
 
-			sys, err := NewNonLinearSystem(s.blocks)
+			sys, err := NewNonLinearSystem(s.blocks, s.initialValues)
 			if err != nil {
 				return nil, err
 			}
