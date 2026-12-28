@@ -23,7 +23,7 @@ func TestSimple(t *testing.T) {
 			{[]string{"e"}, []string{"u"}, BlockLinear(Must(PID(0.3, 1.14, 0.77, 0.05)))},
 			{[]string{"w", "y"}, []string{"e"}, Sub()},
 			{[]string{"u"}, []string{"ul"}, Limit(0, 0.8)},
-		},
+		}, nil,
 	)
 	assert.NoError(t, err)
 
