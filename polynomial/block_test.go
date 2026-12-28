@@ -12,7 +12,6 @@ import (
 )
 
 func TestSimple(t *testing.T) {
-
 	s, err := NewNonLinearSystem(
 		[]SystemBlock{
 			{[]string{}, []string{"w"}, Const(1)},
@@ -45,6 +44,37 @@ func TestSimple(t *testing.T) {
 	svg := graph.NewSVG(&graph.DefaultContext, xmlWriter.New())
 	assert.NoError(t, p.DrawTo(svg))
 	assert.NoError(t, svg.Close())
+}
+
+func TestInitial(t *testing.T) {
+	// pid-controller with initial value for y=1 and u=1 should keep y=1
+	s, err := NewNonLinearSystem(
+		[]SystemBlock{
+			{[]string{}, []string{"w"}, Const(1)},
+			{[]string{"w", "y"}, []string{"e"}, Sub()},
+			{[]string{"e"}, []string{"u"}, Must(BlockPID(1, 1, 0))},
+			{[]string{"u", "y"}, []string{"yp"}, Sub()},
+			{[]string{"yp"}, []string{"y"}, Integrate()},
+		}, map[string]float64{"y": 1, "u": 1},
+	)
+	assert.NoError(t, err)
+
+	yIndex := -1
+	for i, name := range s.signals {
+		if name == "y" {
+			yIndex = i + 1
+			break
+		}
+	}
+	assert.NotEqual(t, -1, yIndex)
+
+	data, err := s.run(5, 0, 0)
+	assert.NoError(t, err)
+
+	for i := range data.rows {
+		y := data.get(i, yIndex)
+		assert.InDelta(t, 1.0, y, 1e-6)
+	}
 }
 
 func TestIntegration(t *testing.T) {
