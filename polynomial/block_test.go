@@ -210,6 +210,43 @@ func Permutations[T any](input []T) iter.Seq[[]T] {
 	}
 }
 
+func TestPermutations(t *testing.T) {
+	input := []int{1, 2, 3, 4}
+	expected := [][]int{
+		{1, 2, 3, 4},
+		{1, 2, 4, 3},
+		{1, 3, 2, 4},
+		{1, 3, 4, 2},
+		{1, 4, 3, 2},
+		{1, 4, 2, 3},
+		{2, 1, 3, 4},
+		{2, 1, 4, 3},
+		{2, 3, 1, 4},
+		{2, 3, 4, 1},
+		{2, 4, 3, 1},
+		{2, 4, 1, 3},
+		{3, 2, 1, 4},
+		{3, 2, 4, 1},
+		{3, 1, 2, 4},
+		{3, 1, 4, 2},
+		{3, 4, 1, 2},
+		{3, 4, 2, 1},
+		{4, 2, 3, 1},
+		{4, 2, 1, 3},
+		{4, 3, 2, 1},
+		{4, 3, 1, 2},
+		{4, 1, 3, 2},
+		{4, 1, 2, 3},
+	}
+
+	i := 0
+	for perm := range Permutations(input) {
+		assert.EqualValues(t, expected[i], perm)
+		i++
+	}
+	assert.Equal(t, len(expected), i, "Number of permutations does not match expected count")
+}
+
 func Test_orderBlocks(t *testing.T) {
 	tests := []struct {
 		name   string
