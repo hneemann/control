@@ -2,6 +2,7 @@ package polynomial
 
 import (
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 	"unicode"
@@ -362,9 +363,9 @@ func BlockLinear(lin *Linear) BlockFactory {
 				return nil, err
 			}
 			n := len(lin.Denominator) - 1
-			x := make(Vector, n)
-			xDot := make(Vector, n)
 			if n > 0 {
+				x := make(Vector, n)
+				xDot := make(Vector, n)
 				return func(_, dt float64) error {
 					*o = c.Mul(x) + d**i
 
@@ -766,9 +767,7 @@ func (s NonLinDescription) initial(name value.String, v float64) (NonLinDescript
 		return NonLinDescription{}, fmt.Errorf("initial value for signal '%s' is already set", string(name))
 	}
 	initialValues := make(map[string]float64, len(s.initialValues)+1)
-	for k, val := range s.initialValues {
-		initialValues[k] = val
-	}
+	maps.Copy(initialValues, s.initialValues)
 	initialValues[string(name)] = v
 	return NonLinDescription{
 		blocks:         s.blocks,
@@ -807,15 +806,17 @@ func nonLinMethods() value.MethodMap {
 					return nil, err
 				}
 
-				if value, ok := st.Get(2).ToFloat(); ok {
-					return s.initial(name, value)
+				if val, ok := st.Get(2).ToFloat(); ok {
+					return s.initial(name, val)
 				}
 
 				return nil, fmt.Errorf("initial value must be a number")
 			}
 			return nil, fmt.Errorf("initial signal name must be a string")
 		}).SetMethodDescription("name", "value", "Sets the initial value of a signal in the system. "+
-			"This is necessary only if the system contains integrators or delays. The argument 'name' specifies the name of the signal, "+
+			"This could be necessary to set the initial value of an integrator or delay. Another use case is setting the initial "+
+			"value of a delay block, which was implicitly created to resolve a circular dependency. (See the sim-method for details.) "+
+			"The argument 'name' specifies the name of the signal, "+
 			"and the argument 'value' specifies the initial value of that signal."),
 		"out": value.MethodAtType(1, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
 			out, err := getSignalList(st, st.Get(1))
@@ -896,6 +897,32 @@ func nonLinMethods() value.MethodMap {
 			return s.add(inList, outList, WeightedSum(factors))
 		}).SetMethodDescription("in", "[factor, ...]", "out", "Adds a block to the system which calculates the weighted sum of the input signals. "+
 			"Each input signal is multiplied by the corresponding factor in the list of factors, and the results are summed to produce the output signal."),
+		"function": value.MethodAtType(3, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
+			inList, err := getSignalList(st, st.Get(1))
+			if err != nil {
+				return nil, err
+			}
+			if fu, ok := st.Get(2).(value.Closure); ok {
+				outList, err := getSignalList(st, st.Get(3))
+				if err != nil {
+					return nil, err
+				}
+				return s.add(inList, outList, Closure(fu))
+			}
+			return nil, fmt.Errorf("invalid function value %v", st.Get(2))
+		}).SetMethodDescription("in", "function", "out", "Adds a function block to the system. The output signal "+
+			"is the result of applying the specified function to the input signals."),
+		"sub": value.MethodAtType(2, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
+			inList, err := getSignalList(st, st.Get(1))
+			if err != nil {
+				return nil, err
+			}
+			outList, err := getSignalList(st, st.Get(2))
+			if err != nil {
+				return nil, err
+			}
+			return s.add(inList, outList, Sub())
+		}).SetMethodDescription("in", "out", "Adds a subtractor block to the system. The output signal is the difference of the two input signals."),
 		"integrate": value.MethodAtType(2, func(s NonLinDescription, st funcGen.Stack[value.Value]) (value.Value, error) {
 			inList, err := getSignalList(st, st.Get(1))
 			if err != nil {
@@ -1028,8 +1055,8 @@ func nonLinMethods() value.MethodMap {
 			"By default, around 1000 points are exported. "+
 			"The return value is a map of output signals, where each signal is a list of points. "+
 			"To resolve cycles in the system, a time delay is implicitly added by following the graph starting from the inputs. "+
-			"As soon as an already visited block is reached, a time delay is added to break the cycle. "+
-			"The Euler method is used to solve the differential equations. This method is sufficient for most simple cases, "+
+			"As soon as an already visited block is reached, a time delay is inserted to break the cycle (3-color DFS). "+
+			"The Euler method is used to solve the differential equation. This method is sufficient for most simple cases, "+
 			"but it is not well-suited when the system is very stiff (when the ratio of the largest to the smallest time "+
 			"constant is very large).").VarArgsMethod(1, 3),
 	}

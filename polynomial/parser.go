@@ -4,6 +4,13 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"html/template"
+	"math"
+	"math/cmplx"
+	"sort"
+	"strconv"
+	"strings"
+
 	"github.com/hneemann/control/graph"
 	"github.com/hneemann/control/graph/grParser"
 	"github.com/hneemann/control/nelderMead"
@@ -13,12 +20,6 @@ import (
 	"github.com/hneemann/parser2/value"
 	"github.com/hneemann/parser2/value/export"
 	"github.com/hneemann/parser2/value/export/xmlWriter"
-	"html/template"
-	"math"
-	"math/cmplx"
-	"sort"
-	"strconv"
-	"strings"
 )
 
 var (
@@ -472,7 +473,9 @@ func linMethods() value.MethodMap {
 			"The argument pointsExported specifies how many points should be exported. The time step dt is used for the simulation itself, "+
 			"but not every point needs to be exported. For example, if only every 10th point is exported, this is sufficient for a "+
 			"graphical representation but requires significantly less memory. "+
-			"The Euler method is used to solve the differential equation. This method is sufficient for most simple cases, but it is not well suited for more complex systems.").VarArgsMethod(1, 3),
+			"The Euler method is used to solve the differential equation. This method is sufficient for most simple cases, "+
+			"but it is not well-suited when the system is very stiff (when the ratio of the largest to the smallest time "+
+			"constant is very large).").VarArgsMethod(1, 3),
 		"sim": value.MethodAtType(4, func(lin *Linear, st funcGen.Stack[value.Value]) (value.Value, error) {
 			if cl, ok := st.Get(1).(value.Closure); ok {
 				stack := funcGen.NewEmptyStack[value.Value]()
@@ -511,7 +514,9 @@ func linMethods() value.MethodMap {
 			"The argument pointsExported specifies how many points should be exported. The time step dt is used for the simulation itself, "+
 			"but not every point needs to be exported. For example, if only every 10th point is exported, this is sufficient for a "+
 			"graphical representation but requires significantly less memory. "+
-			"The Euler method is used to solve the differential equation. This method is sufficient for most simple cases, but it is not well suited for more complex systems.").VarArgsMethod(2, 4),
+			"The Euler method is used to solve the differential equation. This method is sufficient for most simple cases, "+
+			"but it is not well-suited when the system is very stiff (when the ratio of the largest to the smallest time "+
+			"constant is very large).").VarArgsMethod(2, 4),
 		"toLaTeX": value.MethodAtType(0, func(lin *Linear, st funcGen.Stack[value.Value]) (value.Value, error) {
 			var b bytes.Buffer
 			lin.ToLaTeX(&b)

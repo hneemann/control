@@ -151,13 +151,13 @@ let maxError = simData.minMax(e->e.y-calcFunc(e.x)).max;
 maxError`, expected: 0, limit: 1e-5},
 		{name: "initial", code: `
 let y=nonLinearSystem()
-  .in(1,"w")
-  .block(["w","y"],"-","e")
-  .pid("e",1,1,0,"u")
-  .block(["u","y"], "-", "yp")
-  .integrate("yp","y")
-  .initial("y",1)
-  .initial("u",1)
+  .in(1, "w")
+  .sub(["w", "y"], "e")
+  .pid("e", 1, 1, 0, "u")
+  .sub(["u", "y"], "yp")
+  .integrate("yp", "y")
+  .initial("y", 1)
+  .initial("u", 1)
   .sim(6).y;
 
 y.map(p->abs(p.y-1)).max()`, expected: 0, limit: 1e-5},
